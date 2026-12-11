@@ -137,7 +137,7 @@ public class WordPressService(
                 var extension = photo.ContentType switch { "image/png" => "png", "image/gif" => "gif", "image/webp" => "webp", _ => "jpg" };
                 var media = await client.UploadMediaAsync(settings, photo.Data, photo.ContentType,
                     $"schaakpartij-ronde-{photo.Round}-{photo.Id}.{extension}", caption, caption, cancellationToken);
-                uploaded.Add(new BlogPhoto(media.Id, media.Url, caption));
+                uploaded.Add(new BlogPhoto(media.Id, media.Url, caption, photo.White, photo.Black));
             }
 
             var post = await client.CreateDraftAsync(settings, title, WordPressPostBuilder.Content(paragraphs, uploaded, games),

@@ -84,7 +84,9 @@ public class WordPressTests : ApiTestBase
         Assert.Equal(1, draft.FeaturedMediaId);                  // the first photo
         Assert.Contains("<!-- wp:paragraph -->", draft.Content);
         Assert.Contains("wp-image-2", draft.Content);             // the second photo in the text
-        Assert.Contains("<!-- wp:shortcode -->\n[pgn]\n[Event \"", draft.Content); // the game as a board (RPB Chessboard)
+        // The game as a board (RPB Chessboard), shown from the start; not discussed by name, so under "De partij".
+        Assert.Contains("<!-- wp:shortcode -->\n[pgn navigationBoard=\"above\" navigation_board=\"above\"]\n[Event \"", draft.Content);
+        Assert.Contains(">De partij</h2>", draft.Content);
         Assert.Contains("1. e4 e5 2. Nf3 1-0\n[/pgn]", draft.Content);
         Assert.Equal(2, _wordPress.Uploads.Count);
         Assert.All(_wordPress.Uploads, caption => Assert.Contains("(ronde 1)", caption));
@@ -108,6 +110,29 @@ public class WordPressTests : ApiTestBase
         Assert.True(content.IndexOf("wp-image-2", StringComparison.Ordinal) < content.IndexOf("<p>Drie</p>", StringComparison.Ordinal));
         Assert.Contains("<!-- wp:gallery", content);              // the rest at the end
         Assert.Contains("wp-image-4", content);
+    }
+
+    [Fact]
+    public void PostBuilder_PutsBoardAndPhotos_UnderTheParagraphAboutTheGame()
+    {
+        string[] paragraphs = ["Het was druk in het clubhuis.", "De Vries won snel van Jan Bakker.", "Tot slot de stand."];
+        var photos = new List<BlogPhoto>
+        {
+            new(1, "https://x/1.jpg", "Uitgelicht", "Piet de Vries", "Jan Bakker"),
+            new(2, "https://x/2.jpg", "Bij de partij", "Piet de Vries", "Jan Bakker")
+        };
+        var games = new List<BlogGame> { new("Piet de Vries – Jan Bakker (ronde 1): 1-0", null, "1. e4 1-0", "Piet de Vries", "Jan Bakker") };
+
+        Assert.Equal(1, WordPressPostBuilder.ParagraphAbout(paragraphs, "Piet de Vries", "Jan Bakker"));
+        Assert.Equal(-1, WordPressPostBuilder.ParagraphAbout(paragraphs, "Piet de Vries", "Kees Jansen"));
+
+        var content = WordPressPostBuilder.Content(paragraphs, photos, games);
+        var about = content.IndexOf("De Vries won", StringComparison.Ordinal);
+        var photo = content.IndexOf("wp-image-2", StringComparison.Ordinal);
+        var board = content.IndexOf("[pgn ", StringComparison.Ordinal);
+        var next = content.IndexOf("Tot slot", StringComparison.Ordinal);
+        Assert.True(about < photo && photo < board && board < next);
+        Assert.DoesNotContain("De partij", content); // no section at the end: the game was discussed
     }
 
     [Fact]

@@ -9,13 +9,15 @@ using ChessFixer.Shared.Enums;
 namespace ChessFixer.Server.Services.Reports;
 
 /// <summary>A photo for the blog post, already uploaded to WordPress.</summary>
-public record BlogPhoto(int MediaId, string Url, string Caption);
+/// <param name="White">The players of the game it was taken at: the photo goes with the paragraph about that game.</param>
+public record BlogPhoto(int MediaId, string Url, string Caption, string? White = null, string? Black = null);
 
 /// <summary>A game with moves for the blog post, shown as a board by the RPB Chessboard plugin ([pgn] shortcode).</summary>
 /// <param name="Title">"Jan – Piet (ronde 2): 1-0".</param>
 /// <param name="Summary">The accuracy of both players, when the analysis is done; null otherwise.</param>
 /// <param name="Pgn">The moves with header tags and the engine's verdicts as annotations.</param>
-public record BlogGame(string Title, string? Summary, string Pgn);
+/// <param name="White">The players: the board goes with the paragraph about the game.</param>
+public record BlogGame(string Title, string? Summary, string Pgn, string? White = null, string? Black = null);
 
 /// <summary>
 /// Turns a report (title on the first line, paragraphs separated by an empty line), the photos and the games with
@@ -41,31 +43,70 @@ public static partial class WordPressPostBuilder
         return (hasTitle ? first : fallbackTitle, paragraphs);
     }
 
-    /// <param name="photos">The photos in the order they should appear; the first is the featured image (not repeated).</param>
-    /// <param name="games">The games with moves: after the text, each as a board ([pgn] shortcode of RPB Chessboard).</param>
+    /// <summary>
+    /// The options of the [pgn] shortcode: the board is shown above the moves from the start (not only in a pop-up when
+    /// a move is clicked). Both spellings, for older (navigation_board) and newer (navigationBoard) plugin versions.
+    /// </summary>
+    public const string PgnShortcodeOptions = "navigationBoard=\"above\" navigation_board=\"above\"";
+
+    /// <param name="photos">The photos; the first is the featured image (not repeated in the text).</param>
+    /// <param name="games">The games with moves, each as a board ([pgn] shortcode of RPB Chessboard).</param>
+    /// <remarks>
+    /// A photo and a board go right after the first paragraph that names both players of their game (by full, first
+    /// or last name). The photos of games that are not discussed are spread over the other paragraphs (after every
+    /// second one) and the rest go into a gallery at the end; the boards of those games into "De partijen" at the end.
+    /// </remarks>
     public static string Content(IReadOnlyList<string> paragraphs, IReadOnlyList<BlogPhoto> photos,
         IReadOnlyList<BlogGame>? games = null)
     {
-        var inline = new Queue<BlogPhoto>(photos.Skip(1));
+        games ??= [];
+        var photosAt = photos.Skip(1).ToLookup(p => ParagraphAbout(paragraphs, p.White, p.Black));
+        var gamesAt = games.ToLookup(g => ParagraphAbout(paragraphs, g.White, g.Black));
+        var spread = new Queue<BlogPhoto>(photosAt[-1]);
+
         var content = new StringBuilder();
         for (var i = 0; i < paragraphs.Count; i++)
         {
             content.Append(Paragraph(paragraphs[i]));
-            // A photo after every second paragraph, not after the last one.
-            if (i % 2 == 1 && i < paragraphs.Count - 1 && inline.Count > 0) content.Append(Image(inline.Dequeue(), nested: false));
+            var here = photosAt[i].ToList();
+            if (here.Count == 1) content.Append(Image(here[0], nested: false));
+            else if (here.Count > 1) content.Append(Gallery(here));
+            foreach (var game in gamesAt[i]) content.Append(Board(game));
+            // A photo of a game that is not discussed: after every second paragraph that has none, not after the last.
+            if (here.Count == 0 && !gamesAt[i].Any() && i % 2 == 1 && i < paragraphs.Count - 1 && spread.Count > 0)
+                content.Append(Image(spread.Dequeue(), nested: false));
         }
-        if (games is { Count: > 0 })
+        var rest = gamesAt[-1].ToList();
+        if (rest.Count > 0)
         {
-            content.Append(Heading(games.Count == 1 ? "De partij" : "De partijen", 2));
-            foreach (var game in games)
-            {
-                content.Append(Heading(game.Title, 3));
-                if (game.Summary is { } summary) content.Append(Paragraph(summary));
-                content.Append(Shortcode($"[pgn]\n{game.Pgn}\n[/pgn]"));
-            }
+            content.Append(Heading(rest.Count == 1 ? "De partij" : "De partijen", 2));
+            foreach (var game in rest) content.Append(Board(game));
         }
-        if (inline.Count > 0) content.Append(Gallery(inline));
+        if (spread.Count > 0) content.Append(Gallery(spread));
         return content.ToString();
+    }
+
+    private static string Board(BlogGame game) =>
+        Heading(game.Title, 3)
+        + (game.Summary is { } summary ? Paragraph(summary) : "")
+        + Shortcode($"[pgn {PgnShortcodeOptions}]\n{game.Pgn}\n[/pgn]");
+
+    /// <summary>The first paragraph that names both players (full, first or last name); -1 when there is none.</summary>
+    public static int ParagraphAbout(IReadOnlyList<string> paragraphs, string? white, string? black)
+    {
+        if (string.IsNullOrWhiteSpace(white) || string.IsNullOrWhiteSpace(black)) return -1;
+        for (var i = 0; i < paragraphs.Count; i++)
+            if (Names(paragraphs[i], white) && Names(paragraphs[i], black)) return i;
+        return -1;
+    }
+
+    /// <summary>The text mentions the player: the full name, or the first or the last word of it as a whole word
+    /// ("de Vries" counts as Vries; words of fewer than 3 letters are not used on their own).</summary>
+    private static bool Names(string text, string name)
+    {
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var candidates = new[] { name.Trim(), words[0], words[^1] }.Where(c => c.Length >= 3).Distinct();
+        return candidates.Any(c => Regex.IsMatch(text, $@"(?<!\p{{L}}){Regex.Escape(c)}(?!\p{{L}})", RegexOptions.IgnoreCase));
     }
 
     private static string Paragraph(string text)
@@ -116,7 +157,8 @@ public static partial class WordPressPostBuilder
         var result = ResultToken(game.Result);
         var title = $"{game.White.Name} – {game.Black.Name} ({(game.IsCatchUp ? "inhaalpartij" : $"ronde {game.Round}")}): {result}";
         var pgn = game.Pgn ?? "";
-        if (game.MoveError is not null || game.Plies.Count == 0) return new BlogGame(title, null, pgn.Trim());
+        if (game.MoveError is not null || game.Plies.Count == 0)
+            return new BlogGame(title, null, pgn.Trim(), game.White.Name, game.Black.Name);
 
         var text = new StringBuilder();
         foreach (Match header in HeaderLine().Matches(pgn)) text.Append(header.Value.Trim()).Append('\n');
@@ -145,7 +187,7 @@ public static partial class WordPressPostBuilder
         var summary = game.Analysis is { Status: AnalysisStatus.Done, WhiteAccuracy: { } white, BlackAccuracy: { } black }
             ? $"Nauwkeurigheid volgens Stockfish: {game.White.Name} {white.ToString("0", Dutch)}%, {game.Black.Name} {black.ToString("0", Dutch)}%."
             : null;
-        return new BlogGame(title, summary, text.ToString().Trim());
+        return new BlogGame(title, summary, text.ToString().Trim(), game.White.Name, game.Black.Name);
     }
 
     private static string? Nag(MoveQuality? quality) => quality switch

@@ -19,7 +19,8 @@ public static class AppVersion
             "Het AI-verslag (van een ronde en van het toernooi) gebruikt de opmerkingen bij de partijen, ook die via de telefoon zijn toegevoegd.",
             "Een verslag kan met één klik als concept-blogbericht naar de WordPress-website van de club, met de foto's van de partijen (de eerste als uitgelichte afbeelding, de rest tussen de alinea's en in een galerij). Er is geen plugin nodig.",
             "Nieuw tabblad 'WordPress' onder Configuratie: het adres van de website, de gebruiker en een applicatiewachtwoord.",
-            "In het blogbericht staan de partijen met zetten als schaakbord (plugin RPB Chessboard), met de oordelen van Stockfish (?!, ?, ??), de betere zet bij fouten en de nauwkeurigheid van beide spelers."
+            "In het blogbericht staan de partijen met zetten als schaakbord (plugin RPB Chessboard), met de oordelen van Stockfish (?!, ?, ??), de betere zet bij fouten en de nauwkeurigheid van beide spelers. Het bord is meteen zichtbaar, boven de notatie.",
+            "Het schaakbord en de foto's van een partij staan direct onder de alinea waarin die partij wordt besproken; partijen die niet genoemd worden staan onderaan."
         ]),
         new("0.9", new DateOnly(2026, 12, 11),
         [
