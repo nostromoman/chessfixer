@@ -12,6 +12,7 @@ namespace ChessFixer.Server.Services.Reports;
 public class TournamentReportWriter(
     ChessFixerDbContext db,
     TournamentService tournaments,
+    Analysis.GameAnalysisService analyses,
     AiSettingsService aiSettings,
     IHubContext<TournamentHub> hub,
     TimeProvider time,
@@ -78,7 +79,7 @@ public class TournamentReportWriter(
 
         return TournamentReportPrompt.Build(new TournamentReportData(
             tournament, rounds, standings, players, startedAt.FirstOrDefault(), startedAt.LastOrDefault(),
-            events, writingStyle, await NotesAsync(tournamentId)), options);
+            events, writingStyle, await NotesAsync(tournamentId), await CoursesAsync(tournamentId, null)), options);
     }
 
     private async Task<AiPrompt> BuildRoundPromptAsync(
@@ -93,7 +94,20 @@ public class TournamentReportWriter(
 
         return TournamentReportPrompt.BuildRound(new TournamentReportData(
             tournament, rounds, standings, players, startedAt.FirstOrDefault(), startedAt.LastOrDefault(),
-            events, writingStyle, await NotesAsync(tournamentId)), number, options);
+            events, writingStyle, await NotesAsync(tournamentId), await CoursesAsync(tournamentId, number)), number, options);
+    }
+
+    /// <summary>The course of the games with moves (of one round, or all), by game id, for telling their story.</summary>
+    private async Task<Dictionary<int, IReadOnlyList<string>>> CoursesAsync(int tournamentId, int? roundNumber)
+    {
+        var ids = await db.Games
+            .Where(g => g.Round.TournamentId == tournamentId && g.Pgn != null && (roundNumber == null || g.Round.Number == roundNumber))
+            .Select(g => g.Id)
+            .ToListAsync();
+        var courses = new Dictionary<int, IReadOnlyList<string>>();
+        foreach (var id in ids)
+            if (GameCourse.Describe(await analyses.GetAsync(id)) is { Count: > 0 } course) courses[id] = course;
+        return courses;
     }
 
     /// <summary>The notes about the games of the tournament (computer and phone), by game id, oldest first.</summary>

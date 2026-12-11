@@ -14,10 +14,9 @@ public record BlogPhoto(int MediaId, string Url, string Caption, string? White =
 
 /// <summary>A game with moves for the blog post, shown as a board by the RPB Chessboard plugin ([pgn] shortcode).</summary>
 /// <param name="Title">"Jan – Piet (ronde 2): 1-0".</param>
-/// <param name="Summary">The accuracy of both players, when the analysis is done; null otherwise.</param>
 /// <param name="Pgn">The moves with header tags and the engine's verdicts as annotations.</param>
 /// <param name="White">The players: the board goes with the paragraph about the game.</param>
-public record BlogGame(string Title, string? Summary, string Pgn, string? White = null, string? Black = null);
+public record BlogGame(string Title, string Pgn, string? White = null, string? Black = null);
 
 /// <summary>
 /// Turns a report (title on the first line, paragraphs separated by an empty line), the photos and the games with
@@ -88,7 +87,6 @@ public static partial class WordPressPostBuilder
 
     private static string Board(BlogGame game) =>
         Heading(game.Title, 3)
-        + (game.Summary is { } summary ? Paragraph(summary) : "")
         + Shortcode($"[pgn {PgnShortcodeOptions}]\n{game.Pgn}\n[/pgn]");
 
     /// <summary>The first paragraph that names both players (full, first or last name); -1 when there is none.</summary>
@@ -158,7 +156,7 @@ public static partial class WordPressPostBuilder
         var title = $"{game.White.Name} – {game.Black.Name} ({(game.IsCatchUp ? "inhaalpartij" : $"ronde {game.Round}")}): {result}";
         var pgn = game.Pgn ?? "";
         if (game.MoveError is not null || game.Plies.Count == 0)
-            return new BlogGame(title, null, pgn.Trim(), game.White.Name, game.Black.Name);
+            return new BlogGame(title, pgn.Trim(), game.White.Name, game.Black.Name);
 
         var text = new StringBuilder();
         foreach (Match header in HeaderLine().Matches(pgn)) text.Append(header.Value.Trim()).Append('\n');
@@ -184,10 +182,7 @@ public static partial class WordPressPostBuilder
         moves.Append(result);
         text.Append(Wrap(moves.ToString()));
 
-        var summary = game.Analysis is { Status: AnalysisStatus.Done, WhiteAccuracy: { } white, BlackAccuracy: { } black }
-            ? $"Nauwkeurigheid volgens Stockfish: {game.White.Name} {white.ToString("0", Dutch)}%, {game.Black.Name} {black.ToString("0", Dutch)}%."
-            : null;
-        return new BlogGame(title, summary, text.ToString().Trim(), game.White.Name, game.Black.Name);
+        return new BlogGame(title, text.ToString().Trim(), game.White.Name, game.Black.Name);
     }
 
     private static string? Nag(MoveQuality? quality) => quality switch

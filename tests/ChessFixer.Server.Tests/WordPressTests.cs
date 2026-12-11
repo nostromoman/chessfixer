@@ -69,7 +69,10 @@ public class WordPressTests : ApiTestBase
         // Not set up yet.
         await PostAsync<TournamentDto>($"api/tournaments/{id}/report", new GenerateReportRequest());
         await WaitForReportAsync(id);
-        Assert.Contains("Opmerking bij deze partij: Wit had nog 3 seconden op de klok", Assert.Single(_ai.Prompts).User);
+        var prompt = Assert.Single(_ai.Prompts).User;
+        Assert.Contains("Opmerking bij deze partij: Wit had nog 3 seconden op de klok", prompt);
+        Assert.Contains("Verloop: Opening: 1. e4 e5 2. Nf3", prompt); // the course of the game, to tell its story
+        Assert.DoesNotContain("Nauwkeurigheid", prompt);
         await AssertErrorAsync(await Client.PostAsync($"api/tournaments/{id}/report/wordpress", null),
             HttpStatusCode.Conflict, ApiErrorCode.WordPressNotConfigured);
 
@@ -121,7 +124,7 @@ public class WordPressTests : ApiTestBase
             new(1, "https://x/1.jpg", "Uitgelicht", "Piet de Vries", "Jan Bakker"),
             new(2, "https://x/2.jpg", "Bij de partij", "Piet de Vries", "Jan Bakker")
         };
-        var games = new List<BlogGame> { new("Piet de Vries – Jan Bakker (ronde 1): 1-0", null, "1. e4 1-0", "Piet de Vries", "Jan Bakker") };
+        var games = new List<BlogGame> { new("Piet de Vries – Jan Bakker (ronde 1): 1-0", "1. e4 1-0", "Piet de Vries", "Jan Bakker") };
 
         Assert.Equal(1, WordPressPostBuilder.ParagraphAbout(paragraphs, "Piet de Vries", "Jan Bakker"));
         Assert.Equal(-1, WordPressPostBuilder.ParagraphAbout(paragraphs, "Piet de Vries", "Kees Jansen"));
@@ -153,7 +156,6 @@ public class WordPressTests : ApiTestBase
         var blog = WordPressPostBuilder.Game(game);
         Assert.Equal("Jan – Piet (ronde 3): 0-1", blog.Title);
         Assert.Equal("[Event \"Toernooi\"]\n[White \"Jan\"]\n[Black \"Piet\"]\n\n1. f3 $6 e5 2. g4 $4 {Beter was e4 (-0,5).} 2... Qh4# 0-1", blog.Pgn);
-        Assert.Equal("Nauwkeurigheid volgens Stockfish: Jan 12%, Piet 100%.", blog.Summary);
     }
 
     // ---------- Helpers ----------

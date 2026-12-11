@@ -12,6 +12,7 @@ namespace ChessFixer.Server.Services.Reports;
 /// <param name="Events">Noteworthy events from the report wizard that are not in the results.</param>
 /// <param name="WritingStyle">Instructions for the writing style; null for the default style.</param>
 /// <param name="GameNotes">The notes about the games (added on the computer or with a phone), by game id, oldest first.</param>
+/// <param name="GameCourses">The course of the games with moves (see <see cref="GameCourse"/>), by game id.</param>
 public record TournamentReportData(
     TournamentDto Tournament,
     IReadOnlyList<RoundDto> Rounds,
@@ -21,7 +22,8 @@ public record TournamentReportData(
     DateTime? LastRoundStartedAt,
     IReadOnlyList<string>? Events = null,
     string? WritingStyle = null,
-    IReadOnlyDictionary<int, IReadOnlyList<string>>? GameNotes = null);
+    IReadOnlyDictionary<int, IReadOnlyList<string>>? GameNotes = null,
+    IReadOnlyDictionary<int, IReadOnlyList<string>>? GameCourses = null);
 
 /// <summary>The configurable parts of the report prompt (Settings, AI-verslag).</summary>
 /// <param name="SystemPrompt">The instructions for the AI; the writing style (if any) is added below it.</param>
@@ -46,7 +48,8 @@ public static class TournamentReportPrompt
         Je bent een verslaggever van een schaakclub. Je schrijft in het Nederlands een verslag van een rapidschaaktoernooi.
 
         Regels:
-        - Gebruik alleen de feiten uit de gegevens. Verzin geen zetten, openingen, partijverloop, citaten of andere feiten.
+        - Gebruik alleen de feiten uit de gegevens. Verzin geen zetten, openingen, partijverloop, citaten of andere feiten
+          die er niet in staan.
         - Noem de winnaar en de nummers twee en drie, met hun punten.
         - Besteed aandacht aan opvallende uitslagen (bijvoorbeeld een speler die wint van een veel hoger gerateerde tegenstander),
           aan spannende ontknopingen in de laatste rondes en aan spelers die het goed deden.
@@ -55,6 +58,9 @@ public static class TournamentReportPrompt
           verslag persoonlijker, maar blijf bij wat er staat en dik ze niet aan.
         - Staan er opmerkingen bij partijen (genoteerd tijdens of na de partij), gebruik die bij het bespreken van die
           partij. Ook hier: blijf bij wat er staat.
+        - Is van een partij het verloop gegeven (opening, keerpunten volgens Stockfish, einde), vertel die partij dan als
+          een kort verhaal: hoe ze begon, waar het kantelde en hoe ze afliep. Noem alleen zetten die in de gegevens
+          staan, geen percentages of evaluatiecijfers, en noem beide spelers bij naam.
         - Schrijf platte tekst zonder Markdown, opsommingstekens of tabellen.
         - Begin met een pakkende titel op de eerste regel. Schrijf daarna de alinea's, gescheiden door een lege regel.
         """;
@@ -65,13 +71,17 @@ public static class TournamentReportPrompt
         clubtoernooi. Het toernooi loopt over meerdere speelavonden; dit verslag gaat over één avond.
 
         Regels:
-        - Gebruik alleen de feiten uit de gegevens. Verzin geen zetten, openingen, partijverloop, citaten of andere feiten.
+        - Gebruik alleen de feiten uit de gegevens. Verzin geen zetten, openingen, partijverloop, citaten of andere feiten
+          die er niet in staan.
         - Bespreek de uitslagen van deze ronde, met aandacht voor opvallende uitslagen (bijvoorbeeld een speler die wint
           van een veel hoger gerateerde tegenstander).
         - Vertel hoe de stand er na deze ronde voor staat: wie er bovenaan staan en wat er veranderde.
         - Noem afwezigen hooguit kort; maak er geen punt van.
         - Staan er opmerkingen bij partijen (genoteerd tijdens of na de partij), gebruik die bij het bespreken van die
           partij. Blijf bij wat er staat.
+        - Is van een partij het verloop gegeven (opening, keerpunten volgens Stockfish, einde), vertel die partij dan als
+          een kort verhaal: hoe ze begon, waar het kantelde en hoe ze afliep. Noem alleen zetten die in de gegevens
+          staan, geen percentages of evaluatiecijfers, en noem beide spelers bij naam.
         - Is het niet de laatste ronde, schrijf dan niet alsof het toernooi afgelopen is.
         - Zijn er bijzondere gebeurtenissen gegeven, verwerk die dan op een natuurlijke plek in het verslag. Ze maken het
           verslag persoonlijker, maar blijf bij wat er staat en dik ze niet aan.
@@ -245,9 +255,11 @@ public static class TournamentReportPrompt
         return new AiPrompt(SystemPrompt(data.WritingStyle, options), text.ToString());
     }
 
-    /// <summary>The notes about a game, indented under its line.</summary>
+    /// <summary>The course (moves) and the notes of a game, indented under its line.</summary>
     private static void AppendNotes(StringBuilder text, GameDto game, TournamentReportData data)
     {
+        if (data.GameCourses?.GetValueOrDefault(game.Id) is { Count: > 0 } course)
+            foreach (var line in course) text.AppendLine($"  Verloop: {line}");
         if (data.GameNotes?.GetValueOrDefault(game.Id) is not { Count: > 0 } notes) return;
         foreach (var note in notes) text.AppendLine($"  Opmerking bij deze partij: {note.ReplaceLineEndings(" ")}");
     }
