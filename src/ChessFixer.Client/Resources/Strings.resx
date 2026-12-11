@@ -944,7 +944,7 @@
   <data name="WizardStepAnalysis" xml:space="preserve"><value>Analyse</value></data>
   <data name="WizardChooseIntro" xml:space="preserve"><value>Hoe wil je de zetten van deze partij invoeren? Je controleert ze daarna altijd op het digitale schaakbord, en dan maakt ChessFixer de analyse.</value></data>
   <data name="WizardMethodPhoto" xml:space="preserve"><value>Foto van het notatieformulier</value></data>
-  <data name="WizardMethodPhotoHelp" xml:space="preserve"><value>Upload een foto, maak er een met de webcam of scan een QR-code met je telefoon. Claude leest de zetten; daarna controleer je ze op het bord.</value></data>
+  <data name="WizardMethodPhotoHelp" xml:space="preserve"><value>Upload een foto of maak er een met de webcam. Claude leest de zetten; daarna controleer je ze op het bord.</value></data>
   <data name="WizardMethodBoard" xml:space="preserve"><value>Naspelen op het digitale schaakbord</value></data>
   <data name="WizardMethodBoardHelp" xml:space="preserve"><value>Speel de partij zelf na: sleep of klik de stukken, of typ de zetten.</value></data>
   <data name="WizardMethodPgn" xml:space="preserve"><value>PGN-tekst plakken</value></data>
@@ -1000,8 +1000,6 @@
   <data name="GameQrTitle" xml:space="preserve"><value>QR-code van de partij</value></data>
   <data name="GameQrHelp" xml:space="preserve"><value>Scan deze QR-code met je telefoon om bij deze partij de analyse, foto’s of opmerkingen toe te voegen. Inloggen is niet nodig.</value></data>
   <data name="GameQrTooltip" xml:space="preserve"><value>Scan met je telefoon: analyse, foto’s en opmerkingen toevoegen</value></data>
-  <data name="PhoneGameName" xml:space="preserve"><value>Je naam (optioneel)</value></data>
-  <data name="PhoneGameNameHelp" xml:space="preserve"><value>Komt bij je foto’s en opmerkingen te staan.</value></data>
   <data name="PhoneGameAnalysisHelp" xml:space="preserve"><value>Maak een foto van het notatieformulier: Claude leest de zetten, jij controleert ze op het digitale bord en daarna wordt de partij geanalyseerd.</value></data>
   <data name="PhoneGameAnalysisNotYet" xml:space="preserve"><value>Dit kan zodra de uitslag (winst, verlies of remise) is ingevoerd.</value></data>
   <data name="PhoneGameAnalysisDone" xml:space="preserve"><value>De zetten van deze partij zijn al ingevoerd; de analyse staat in ChessFixer.</value></data>
@@ -1012,4 +1010,8 @@
   <data name="Error_GameLinkInvalid" xml:space="preserve"><value>Deze QR-code werkt niet (meer). Vraag de toernooileider om hulp.</value></data>
   <data name="Error_InvalidNote" xml:space="preserve"><value>Een opmerking mag niet leeg zijn en is maximaal 2000 tekens.</value></data>
   <data name="Error_GameMediaNotFound" xml:space="preserve"><value>Deze foto of opmerking bestaat niet meer.</value></data>
+  <data name="PhoneGameAnalyse" xml:space="preserve"><value>Analyse maken</value></data>
+  <data name="PhoneGameMethodPhotoHelp" xml:space="preserve"><value>Maak een foto van het notatieformulier. Claude leest de zetten; daarna controleer je ze op het bord.</value></data>
+  <data name="PhoneGamePhotosSummary" xml:space="preserve"><value>{0} foto’s bij deze partij</value></data>
+  <data name="PhoneGameNotesSummary" xml:space="preserve"><value>{0} opmerkingen bij deze partij</value></data>
 </root>

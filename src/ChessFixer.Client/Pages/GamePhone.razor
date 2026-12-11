@@ -1,18 +1,20 @@
 @page "/partij/{Token}"
 @layout LoginLayout
 @attribute [AllowAnonymous]
+@using ChessFixer.Shared.Pgn
 @inject TournamentApi Api
 @inject IStringLocalizer<Strings> L
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
-@inject IJSRuntime JS
+@inject IDialogService Dialogs
 
 @* The page behind the QR code on a game card, opened on a phone: no login (the game's token in the link is the key).
-   Anyone at the game can add the analysis (from a photo of the scoresheet, on the scoresheet page), photos and
-   notes. Removing photos and notes is only possible on the computer. *@
+   Three large buttons: make the analysis, add a photo, add a note. The analysis can be made as on the computer:
+   from a photo of the scoresheet (on the scoresheet page), by replaying the game on the digital board, or from
+   pasted PGN. Removing photos and notes is only possible on the computer. *@
 <PageTitle>@(_game is { } title ? $"{title.White} – {title.Black}" : L["AppTitle"])</PageTitle>
 
-<MudPaper Elevation="3" Class="phone-wizard">
+<MudPaper Elevation="3" Class="@(_view == View.Board ? "phone-wizard wide" : "phone-wizard")">
     @if (_error is not null)
     {
         <MudAlert Severity="Severity.Error">@_error</MudAlert>
@@ -23,8 +25,11 @@
     }
     else
     {
-        <div class="d-flex align-center gap-2 mb-3">
-            <MudIcon Icon="@Icons.Material.Filled.Groups" Color="Color.Primary" Size="Size.Large" />
+        <div class="d-flex align-center gap-2 mb-4">
+            @if (_view != View.Home)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" aria-label="@L["GoBack"]" Disabled="_busy" OnClick="BackAsync" />
+            }
             <div>
                 <MudText Typo="Typo.h6"><b>@game.White</b> – <b>@game.Black</b></MudText>
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">
@@ -40,28 +45,83 @@
         @* The file input stays on the page while the photos are read from it. *@
         <InputFile id="game-phone-photos" OnChange="PhotosChosenAsync" accept="image/*" multiple hidden disabled="@_busy" />
 
-        <MudTabs @bind-ActivePanelIndex="_tab" Elevation="0" Rounded="true" Centered="true" MinimumTabWidth="80px" TabPanelsClass="pt-4">
-            <MudTabPanel Text="@L["PgnAdd"]" Icon="@Icons.Material.Filled.QueryStats">
+        @switch (_view)
+        {
+            case View.Home:
+                <div class="phone-big-buttons">
+                    @(BigButton(Icons.Material.Filled.QueryStats, L["PhoneGameAnalyse"],
+                        game.HasPgn ? L["PhoneOpenAnalysis"] : null, () => _view = View.Analysis))
+                    <label for="game-phone-photos" class="phone-big-button @(_busy ? "disabled" : "")">
+                        <MudIcon Icon="@Icons.Material.Filled.AddAPhoto" />
+                        <span class="phone-big-button-title">@L["GameAddPhoto"]</span>
+                        @if (game.Photos.Count > 0)
+                        {
+                            <span class="phone-big-button-help">@L["PhoneGamePhotosSummary", game.Photos.Count]</span>
+                        }
+                    </label>
+                    @(BigButton(Icons.Material.Filled.AddComment, L["GameAddNote"],
+                        game.Notes.Count > 0 ? L["PhoneGameNotesSummary", game.Notes.Count] : null, () => _view = View.Notes))
+                </div>
+                @if (game.Photos.Count > 0)
+                {
+                    <MudButton Variant="Variant.Text" FullWidth="true" Class="mt-3" StartIcon="@Icons.Material.Filled.PhotoLibrary"
+                               OnClick="() => _view = View.Photos">@L["GamePhotos"] (@game.Photos.Count)</MudButton>
+                }
+                @if (_uploading)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-3 mb-1">@L["GamePhotoUploading"]</MudText>
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                }
+                break;
+
+            case View.Analysis:
                 @if (game.HasPgn)
                 {
                     <MudAlert Severity="Severity.Success">@L["PhoneGameAnalysisDone"]</MudAlert>
                 }
-                else if (game.CanAnalyse)
-                {
-                    <MudText Typo="Typo.body2" Class="mb-4">@L["PhoneGameAnalysisHelp"]</MudText>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
-                               StartIcon="@Icons.Material.Filled.PhotoCamera" Disabled="_busy" OnClick="StartAnalysisAsync">@L["PgnAdd"]</MudButton>
-                }
-                else
+                else if (!game.CanAnalyse)
                 {
                     <MudAlert Severity="Severity.Info" Class="mb-3">@L["PhoneGameAnalysisNotYet"]</MudAlert>
                     <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" Disabled="_busy"
                                OnClick="LoadAsync">@L["PhoneGameRefresh"]</MudButton>
                 }
-            </MudTabPanel>
-            <MudTabPanel Text="@($"{L["GamePhotos"]} ({game.Photos.Count})")" Icon="@Icons.Material.Filled.PhotoCamera">
-                <MudText Typo="Typo.body2" Class="mb-3">@L["PhoneGamePhotosHelp"]</MudText>
-                @Name()
+                else
+                {
+                    <div class="phone-big-buttons">
+                        @(BigButton(Icons.Material.Filled.DocumentScanner, L["WizardMethodPhoto"], L["PhoneGameMethodPhotoHelp"], StartPhotoAsync))
+                        @(BigButton(Icons.Material.Filled.Grid4x4, L["WizardMethodBoard"], L["WizardMethodBoardHelp"],
+                            () => ToBoard(new ScoresheetReviewDto([]), appendOnly: true)))
+                        @(BigButton(Icons.Material.Filled.ContentPaste, L["WizardMethodPgn"], L["WizardMethodPgnHelp"], () => _view = View.Pgn))
+                    </div>
+                }
+                break;
+
+            case View.Pgn:
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@L["WizardPastePgnHelp"]</MudText>
+                <MudTextField T="string" @bind-Value="_pgnText" Variant="Variant.Outlined" Lines="10" Immediate="true"
+                              MaxLength="PgnText.MaxLength" Class="pgn-text"
+                              Error="@(PgnError is not null)" ErrorText="@PgnError" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" Class="mt-3"
+                           EndIcon="@Icons.Material.Filled.ArrowForward" Disabled="@(!PgnValid)" OnClick="PgnToBoard">@L["WizardToBoard"]</MudButton>
+                break;
+
+            case View.Board:
+                <MoveReview @key="_boardKey" @ref="_review" Review="_startReview" AppendOnly="_appendOnly" OnChange="StateHasChanged" />
+                <div class="phone-wizard-actions">
+                    @if (_review is not null)
+                    {
+                        <MudText Typo="Typo.body2" Class="@(_review.CanSave ? "mud-success-text" : _review.HasIllegal ? "mud-error-text" : "mud-text-secondary")">@_review.SaveHint</MudText>
+                    }
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.QueryStats"
+                               Disabled="@(_review is not { CanSave: true } || _busy)" OnClick="SaveMovesAsync">@L["WizardSave"]</MudButton>
+                </div>
+                break;
+
+            case View.Done:
+                <MudAlert Severity="Severity.Success">@L["PhoneDone"]</MudAlert>
+                break;
+
+            case View.Photos:
                 <MudButton HtmlTag="label" for="game-phone-photos" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
                            FullWidth="true" Class="mb-3" StartIcon="@Icons.Material.Filled.AddAPhoto" Disabled="_busy">@L["GameAddPhoto"]</MudButton>
                 @if (_uploading)
@@ -70,10 +130,10 @@
                     <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-3" />
                 }
                 <GamePhotoGrid Photos="game.Photos" UrlOf="@((p, thumbnail) => TournamentApi.GamePhotoViaPhoneUrl(Token, p.Id, thumbnail))" />
-            </MudTabPanel>
-            <MudTabPanel Text="@($"{L["GameNotes"]} ({game.Notes.Count})")" Icon="@Icons.Material.Filled.Comment">
+                break;
+
+            case View.Notes:
                 <MudText Typo="Typo.body2" Class="mb-3">@L["PhoneGameNotesHelp"]</MudText>
-                @Name()
                 <MudTextField T="string" @bind-Value="_note" Label="@L["GameNoteLabel"]" Placeholder="@L["GameNotePlaceholder"]"
                               Variant="Variant.Outlined" Lines="4" Sizing="InputSizing.Auto" MaxLength="GameNoteRules.MaxLength"
                               Immediate="true" Disabled="_busy" />
@@ -81,40 +141,24 @@
                            StartIcon="@Icons.Material.Filled.Save" Disabled="@(_busy || string.IsNullOrWhiteSpace(_note))"
                            OnClick="SaveNoteAsync">@L["GameNoteSave"]</MudButton>
                 <GameNoteList Notes="game.Notes" />
-            </MudTabPanel>
-        </MudTabs>
+                break;
+        }
     }
 </MudPaper>
 
 @code {
     [Parameter] public string Token { get; set; } = "";
 
-    /// <summary>The name typed on this phone is remembered for the next game.</summary>
-    private const string NameKey = "chessfixer.phone-name";
+    private enum View { Home, Analysis, Pgn, Board, Done, Photos, Notes }
 
+    private View _view = View.Home;
     private GamePhoneDto? _game;
     private string? _error;
     private string? _note;
-    private string? _name;
-    private int _tab;
     private bool _busy;
     private bool _uploading;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-        try
-        {
-            _name = await JS.InvokeAsync<string?>("localStorage.getItem", NameKey);
-            StateHasChanged();
-        }
-        catch (Exception)
-        {
-            // No storage (private window): the name is simply not remembered.
-        }
-    }
 
     private async Task LoadAsync()
     {
@@ -128,26 +172,40 @@
         }
     }
 
-    private RenderFragment Name() =>
-        @<MudTextField T="string" Value="_name" ValueChanged="NameChangedAsync" Label="@L["PhoneGameName"]"
-                       HelperText="@L["PhoneGameNameHelp"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-                       MaxLength="GameNoteRules.MaxAuthorLength" Class="mb-3" />;
+    private RenderFragment BigButton(string icon, string title, string? help, Action onClick) =>
+        BigButton(icon, title, help, () => { onClick(); return Task.CompletedTask; });
 
-    private async Task NameChangedAsync(string? name)
+    private RenderFragment BigButton(string icon, string title, string? help, Func<Task> onClick) =>
+        @<button type="button" class="phone-big-button" disabled="@_busy" @onclick="onClick">
+            <MudIcon Icon="@icon" />
+            <span class="phone-big-button-title">@title</span>
+            @if (help is not null)
+            {
+                <span class="phone-big-button-help">@help</span>
+            }
+        </button>;
+
+    /// <summary>Back one step; moves played on the board are dropped (after asking).</summary>
+    private async Task BackAsync()
     {
-        _name = name;
-        try
+        if (_view == View.Board && _review is { MoveCount: > 0 }
+            && await Dialogs.ShowMessageBoxAsync(L["PhoneGameAnalyse"], L["WizardCloseUnsaved"],
+                yesText: L["WizardDiscard"], cancelText: L["Cancel"]) != true)
+            return;
+        _view = _view switch
         {
-            await JS.InvokeVoidAsync("localStorage.setItem", NameKey, name ?? "");
-        }
-        catch (Exception)
-        {
-            // Not remembered; still used for this page.
-        }
+            View.Pgn => View.Analysis,
+            View.Board when _fromPgn => View.Pgn,
+            View.Board => View.Analysis,
+            _ => View.Home
+        };
+        if (_view == View.Home) await LoadAsync();
     }
 
-    /// <summary>The analysis is made on the scoresheet page (photo, reading, checking on the board).</summary>
-    private async Task StartAnalysisAsync()
+    // ----- The analysis -----
+
+    /// <summary>From a photo: the scoresheet page does that (photo, reading by Claude, checking on the board).</summary>
+    private async Task StartPhotoAsync()
     {
         _busy = true;
         try
@@ -166,6 +224,61 @@
         }
     }
 
+    private string? _pgnText;
+    private string? PgnNormalized => PgnText.Normalize(_pgnText);
+    private bool PgnValid => PgnNormalized is { } text && text.Length <= PgnText.MaxLength && PgnText.HasMoves(text);
+    private string? PgnError => PgnNormalized is null || PgnValid ? null : L["PgnNoMoves"].Value;
+
+    /// <summary>The moves of the PGN on the board, as written: the board shows which are not possible.</summary>
+    private void PgnToBoard()
+    {
+        if (PgnNormalized is not { } text || !PgnValid) return;
+        var moves = PgnText.MoveTokens(text)
+            .Select(m => new ScoresheetReviewMoveDto(m, "", [], MoveConfidence.Low, true))
+            .ToList();
+        ToBoard(new ScoresheetReviewDto(moves), appendOnly: false);
+        _fromPgn = true;
+    }
+
+    private MoveReview? _review;
+    private ScoresheetReviewDto _startReview = new([]);
+    private int _boardKey;
+    private bool _appendOnly;
+    private bool _fromPgn;
+
+    /// <summary>Replaying: only the last move can be changed (as on the computer); pasted PGN can be corrected anywhere.</summary>
+    private void ToBoard(ScoresheetReviewDto review, bool appendOnly)
+    {
+        _startReview = review;
+        _appendOnly = appendOnly;
+        _fromPgn = false;
+        _boardKey++;
+        _view = View.Board;
+    }
+
+    private async Task SaveMovesAsync()
+    {
+        if (_review is not { CanSave: true } review) return;
+        _busy = true;
+        try
+        {
+            await Api.SaveMovesViaPhoneAsync(Token, review.Moves);
+            await LoadAsync();
+            _view = View.Done;
+        }
+        catch (Exception e) when (e is ApiClientException or HttpRequestException)
+        {
+            var message = e is ApiClientException { Detail: { } detail } ? $"{Message(e)} {detail}" : Message(e);
+            Snackbar.Add(message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // ----- Photos and notes -----
+
     private async Task PhotosChosenAsync(InputFileChangeEventArgs e)
     {
         _busy = _uploading = true;
@@ -174,7 +287,7 @@
         {
             foreach (var file in e.GetMultipleFiles(20))
             {
-                var photo = await Api.AddGamePhotoViaPhoneAsync(Token, await PreparedPhoto.FromAsync(file), _name);
+                var photo = await Api.AddGamePhotoViaPhoneAsync(Token, await PreparedPhoto.FromAsync(file));
                 _game?.Photos.Add(photo);
                 added++;
                 StateHasChanged();
@@ -196,7 +309,11 @@
         {
             _busy = _uploading = false;
         }
-        if (added > 0) Snackbar.Add(L["GamePhotosAdded", added], Severity.Success);
+        if (added > 0)
+        {
+            Snackbar.Add(L["GamePhotosAdded", added], Severity.Success);
+            _view = View.Photos; // the photos just added
+        }
     }
 
     private async Task SaveNoteAsync()
@@ -205,7 +322,7 @@
         _busy = true;
         try
         {
-            var note = await Api.AddGameNoteViaPhoneAsync(Token, _note, _name);
+            var note = await Api.AddGameNoteViaPhoneAsync(Token, _note);
             _game?.Notes.Add(note);
             _note = null;
             Snackbar.Add(L["GameNoteSaved"], Severity.Success);

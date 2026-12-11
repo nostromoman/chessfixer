@@ -6,13 +6,10 @@ namespace ChessFixer.Shared.Dtos;
 public static class GameNoteRules
 {
     public const int MaxLength = 2000;
-
-    /// <summary>The name of whoever adds a photo or note on a phone.</summary>
-    public const int MaxAuthorLength = 100;
 }
 
 /// <summary>A photo taken at a game (without the image data: see the image URLs).</summary>
-/// <param name="UploadedBy">The user, or the name typed on the phone; null when unknown.</param>
+/// <param name="UploadedBy">The user who added it on the computer; null when added with a phone.</param>
 /// <param name="ViaPhone">Added with a phone via the QR code on the game card.</param>
 public record GamePhotoDto(int Id, int GameId, DateTime UploadedAt, string? UploadedBy, bool ViaPhone);
 
@@ -22,8 +19,7 @@ public record GameNoteDto(int Id, int GameId, string Text, DateTime CreatedAt, s
 /// <summary>The photos and notes of a game, oldest first.</summary>
 public record GameMediaDto(List<GamePhotoDto> Photos, List<GameNoteDto> Notes);
 
-/// <param name="Author">Only used on the phone (no login): the name typed there; optional.</param>
-public record AddGameNoteRequest(string Text, string? Author = null);
+public record AddGameNoteRequest(string Text);
 
 /// <summary>
 /// The phone page behind the QR code on a game card: the game, what can be done with it, and its photos and notes.

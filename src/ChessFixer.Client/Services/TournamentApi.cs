@@ -173,7 +173,7 @@ public class TournamentApi(HttpClient http, ServerAuthenticationStateProvider au
         SendAsync<GameMediaDto>(HttpMethod.Get, $"api/games/{gameId}/media");
 
     public Task<GamePhotoDto> AddGamePhotoAsync(int gameId, PreparedPhoto photo) =>
-        SendAsync<GamePhotoDto>(HttpMethod.Post, $"api/games/{gameId}/photos", PhotoForm(photo, null));
+        SendAsync<GamePhotoDto>(HttpMethod.Post, $"api/games/{gameId}/photos", PhotoForm(photo));
 
     public async Task DeleteGamePhotoAsync(int gameId, int photoId)
     {
@@ -200,11 +200,17 @@ public class TournamentApi(HttpClient http, ServerAuthenticationStateProvider au
     public Task<GamePhoneDto> GetGamePhoneAsync(string token) =>
         SendAsync<GamePhoneDto>(HttpMethod.Get, GameLinkUrl(token));
 
-    public Task<GamePhotoDto> AddGamePhotoViaPhoneAsync(string token, PreparedPhoto photo, string? author) =>
-        SendAsync<GamePhotoDto>(HttpMethod.Post, GameLinkUrl(token, "/photos"), PhotoForm(photo, author));
+    public Task<GamePhotoDto> AddGamePhotoViaPhoneAsync(string token, PreparedPhoto photo) =>
+        SendAsync<GamePhotoDto>(HttpMethod.Post, GameLinkUrl(token, "/photos"), PhotoForm(photo));
 
-    public Task<GameNoteDto> AddGameNoteViaPhoneAsync(string token, string text, string? author) =>
-        SendAsync<GameNoteDto>(HttpMethod.Post, GameLinkUrl(token, "/notes"), new AddGameNoteRequest(text, author));
+    public Task<GameNoteDto> AddGameNoteViaPhoneAsync(string token, string text) =>
+        SendAsync<GameNoteDto>(HttpMethod.Post, GameLinkUrl(token, "/notes"), new AddGameNoteRequest(text));
+
+    /// <summary>Saves the moves replayed on the board or pasted as PGN; the analysis starts.</summary>
+    public async Task SaveMovesViaPhoneAsync(string token, IReadOnlyList<string> moves)
+    {
+        using var _ = await SendCoreAsync(HttpMethod.Post, GameLinkUrl(token, "/moves"), new ScoresheetPgnRequest(moves, FromPhoto: false));
+    }
 
     /// <summary>Starts the analysis on the phone: a link for the scoresheet wizard (page foto/{token}).</summary>
     public Task<ScoresheetLinkDto> CreateScoresheetLinkViaPhoneAsync(string token) =>
@@ -213,7 +219,7 @@ public class TournamentApi(HttpClient http, ServerAuthenticationStateProvider au
     public static string GamePhotoViaPhoneUrl(string token, int photoId, bool thumbnail = false) =>
         GameLinkUrl(token, $"/photos/{photoId}{(thumbnail ? "?thumbnail=true" : "")}");
 
-    private static MultipartFormDataContent PhotoForm(PreparedPhoto photo, string? author)
+    private static MultipartFormDataContent PhotoForm(PreparedPhoto photo)
     {
         var form = new MultipartFormDataContent();
         var image = new ByteArrayContent(photo.Data);
@@ -222,7 +228,6 @@ public class TournamentApi(HttpClient http, ServerAuthenticationStateProvider au
         var thumbnail = new ByteArrayContent(photo.Thumbnail);
         thumbnail.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
         form.Add(thumbnail, "thumbnail", "thumbnail.jpg");
-        if (!string.IsNullOrWhiteSpace(author)) form.Add(new StringContent(author.Trim()), "author");
         return form;
     }
 

@@ -10,9 +10,8 @@
 @* 'Analyse aanmaken': the moves of a played game, entered in one of three ways, that all end on the digital chess board
    (MoveReview, filling the screen: photo, board and moves side by side) where the user checks the moves before going
    on to the analysis:
-   1. a photo of the scoresheet (uploaded, taken with the webcam, or with a phone via a QR code): Claude reads it and the
-      board starts with the moves read, to check against the photo. With the QR code the phone does everything else;
-      this page goes back as soon as the phone opened the page, so the computer is free again.
+   1. a photo of the scoresheet (uploaded or taken with the webcam): Claude reads it and the board starts with the
+      moves read, to check against the photo. (With a phone, the QR code on the game card does the same.)
    2. replaying the game on the board: the board starts empty.
    3. pasted PGN: the board starts with its moves; a move that is not possible shows in red.
    The work on a photo is kept on the server, so the user can continue later. At the end the moves are saved (and
@@ -293,12 +292,11 @@
         </button>
     };
 
-    private async Task ChoosePhotoAsync()
+    private Task ChoosePhotoAsync()
     {
         _method = Method.Photo;
         _stage = Stage.Photo;
-        StateHasChanged();
-        await StartLinkAsync();
+        return Task.CompletedTask;
     }
 
     private Task ChooseBoard()
@@ -319,7 +317,6 @@
     private async Task BackToChoiceAsync()
     {
         if (_stage == Stage.Board && _review is { MoveCount: > 0 } && !await ConfirmDropAsync()) return;
-        await CancelLinkAsync();
         _photo = null;
         _photoUrl = null;
         _review = null;
@@ -327,7 +324,7 @@
         _stage = Stage.Choose;
     }
 
-    // ----- Method 1: a photo (this computer, the webcam, or a phone via the QR code) -----
+    // ----- Method 1: a photo (this computer or the webcam) -----
 
     private readonly string _fileInputId = $"wizard-photo-{Guid.NewGuid():N}";
     private byte[]? _photo;
@@ -351,8 +348,6 @@
                 {
                     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
                 }
-                <div class="wizard-or"><span>@L["WizardOr"]</span></div>
-                @PhoneLink
             </div>
         }
         else
@@ -362,7 +357,7 @@
             </div>
             <MudText Typo="Typo.body2" Class="mud-text-secondary d-block mt-3 mb-2 text-center">@L["WizardPhotoCheck"]</MudText>
             <div class="d-flex flex-wrap gap-2 justify-center">
-                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Replay" OnClick="OtherPhotoAsync" Disabled="_busy">
+                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Replay" OnClick="OtherPhoto" Disabled="_busy">
                     @L["WizardOtherPhoto"]
                 </MudButton>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ArrowForward"
@@ -406,122 +401,12 @@
     {
         _photo = photo;
         _photoUrl = $"data:image/jpeg;base64,{Convert.ToBase64String(photo)}";
-        _ = CancelLinkAsync(); // a photo on this computer: the phone is no longer needed
     }
 
-    private async Task OtherPhotoAsync()
+    private void OtherPhoto()
     {
         _photo = null;
         _photoUrl = null;
-        if (!LinkUsable) await StartLinkAsync();
-    }
-
-    // ----- The QR code: the phone does the rest -----
-
-    private ScoresheetLinkDto? _link;
-    private string? _qrSvg;
-
-    private bool LinkUsable => _link is { Status: ScoresheetLinkStatus.Waiting };
-
-    /// <summary>The phone cannot reach the server by this name (it is this computer).</summary>
-    private bool LocalAddress => new Uri(Navigation.BaseUri).Host is "localhost" or "127.0.0.1" or "[::1]";
-
-    private RenderFragment PhoneLink => __builder =>
-    {
-        <div class="wizard-qr">
-            <div class="d-flex align-center justify-center gap-2 mb-1">
-                <MudIcon Icon="@Icons.Material.Filled.Smartphone" Color="Color.Primary" />
-                <MudText Typo="Typo.subtitle1"><b>@L["WizardQrTitle"]</b></MudText>
-            </div>
-            @if (_link is null)
-            {
-                <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="my-6" />
-            }
-            else if (_link.Status == ScoresheetLinkStatus.Waiting)
-            {
-                <div class="wizard-qr-code">@((MarkupString)(_qrSvg ?? ""))</div>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@L["WizardQrHelp"]</MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
-                    @L["WizardQrValidUntil", _link.ExpiresAt.ToLocalTime().ToString("HH:mm")]
-                </MudText>
-                @if (LocalAddress)
-                {
-                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">@L["WizardQrLocalhost", Navigation.BaseUri]</MudAlert>
-                }
-            }
-            else
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary my-4">
-                    @(_link.Status == ScoresheetLinkStatus.Expired ? L["WizardQrExpired"] : L["WizardQrCancelled"])
-                </MudText>
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.QrCode2"
-                           OnClick="StartLinkAsync">@L["WizardQrNew"]</MudButton>
-            }
-        </div>
-    };
-
-    /// <summary>A new QR code (valid 20 minutes); watched until a phone opens it.</summary>
-    private async Task StartLinkAsync()
-    {
-        if (_disposed || _stage != Stage.Photo) return;
-        try
-        {
-            var link = await Api.CreateScoresheetLinkAsync(GameId);
-            _link = link;
-            _qrSvg = QrCode.Svg(Navigation.ToAbsoluteUri($"foto/{link.Token}").ToString());
-            StateHasChanged();
-            _ = WatchLinkAsync(link.Id);
-        }
-        catch (Exception e) when (e is ApiClientException or HttpRequestException)
-        {
-            _link = null; // no QR code; the other ways still work
-        }
-    }
-
-    /// <summary>
-    /// Checks every 2 seconds whether a phone opened the page. Then the phone does the rest and this page goes back,
-    /// so the computer is free for the next game.
-    /// </summary>
-    private async Task WatchLinkAsync(int linkId)
-    {
-        while (!_disposed && _link?.Id == linkId && LinkUsable)
-        {
-            await Task.Delay(2000);
-            if (_disposed || _link?.Id != linkId || !LinkUsable) return;
-            try
-            {
-                var link = await Api.GetScoresheetLinkAsync(GameId, linkId);
-                if (_disposed || _link?.Id != linkId) return;
-                _link = link;
-                if (link.Status is ScoresheetLinkStatus.Opened or ScoresheetLinkStatus.Uploaded)
-                {
-                    Snackbar.Add(L["WizardQrHandedOver", _game?.White.Name ?? "", _game?.Black?.Name ?? ""], Severity.Info);
-                    _leaving = true;
-                    Leave();
-                    return;
-                }
-                StateHasChanged();
-            }
-            catch (Exception e) when (e is ApiClientException or HttpRequestException)
-            {
-                // Try again at the next tick.
-            }
-        }
-    }
-
-    /// <summary>The QR code can no longer be used (the server ignores this once a phone opened it).</summary>
-    private async Task CancelLinkAsync()
-    {
-        if (_link is not { Status: ScoresheetLinkStatus.Waiting } link) return;
-        _link = link with { Status = ScoresheetLinkStatus.Cancelled };
-        try
-        {
-            await Api.CancelScoresheetLinkAsync(GameId, link.Id);
-        }
-        catch (Exception e) when (e is ApiClientException or HttpRequestException)
-        {
-            // It expires by itself within 20 minutes.
-        }
     }
 
     /// <summary>Keeps the photo with the game and lets Claude read it.</summary>
@@ -532,7 +417,6 @@
         try
         {
             var uploaded = await Api.UploadScoresheetAsync(GameId, _photo, "image/jpeg");
-            _ = CancelLinkAsync();
             _wizard = new ScoresheetWizardDto(uploaded.Id, GameId, uploaded.UploadedAt, ScoresheetReadStatus.Reading, null, null, "", null);
             _stage = Stage.Read;
             _busy = false;
@@ -664,9 +548,7 @@
             _readError = null;
             _photo = null;
             _photoUrl = null;
-            _link = null;
             _stage = Stage.Photo;
-            await StartLinkAsync();
         }
         catch (Exception e) when (e is ApiClientException or HttpRequestException)
         {
@@ -821,9 +703,8 @@
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
-        // Left: keep the work on a photo; a QR code that no phone opened can no longer be used.
+        // Left: keep the work on a photo.
         await FlushAsync();
-        await CancelLinkAsync();
         _saveDelay?.Dispose();
     }
 }

@@ -22,12 +22,12 @@ public class GamePhoneController(GameMediaService media) : ControllerBase
     [NoActivityLog]
     public Task<GamePhoneDto> Get(string token) => media.GetPhoneAsync(token);
 
-    /// <summary>A photo (form: 'photo', the image, max 5 MB; 'thumbnail', a small JPEG version; 'author', optional).</summary>
+    /// <summary>A photo (form: 'photo', the image, max 5 MB; 'thumbnail', a small JPEG version).</summary>
     [HttpPost("photos")]
     [RequestSizeLimit(GameMediaController.MaxPhotoRequestBytes)]
-    public async Task<GamePhotoDto> AddPhoto(string token, IFormFile photo, IFormFile thumbnail, [FromForm] string? author) =>
+    public async Task<GamePhotoDto> AddPhoto(string token, IFormFile photo, IFormFile thumbnail) =>
         await media.AddPhotoViaPhoneAsync(token, await GameMediaController.ReadAsync(photo), photo.ContentType,
-            await GameMediaController.ReadAsync(thumbnail), author);
+            await GameMediaController.ReadAsync(thumbnail));
 
     [HttpGet("photos/{photoId:int}")]
     [NoActivityLog]
@@ -41,7 +41,15 @@ public class GamePhoneController(GameMediaService media) : ControllerBase
     [HttpPost("notes")]
     public Task<GameNoteDto> AddNote(string token, AddGameNoteRequest request) => media.AddNoteViaPhoneAsync(token, request);
 
-    /// <summary>Starts the analysis: a link for the scoresheet wizard on the phone (page foto/{token}).</summary>
+    /// <summary>Saves the moves replayed on the board or pasted as PGN (the analysis starts).</summary>
+    [HttpPost("moves")]
+    public async Task<IActionResult> SaveMoves(string token, ScoresheetPgnRequest request)
+    {
+        await media.SaveMovesViaPhoneAsync(token, request);
+        return NoContent();
+    }
+
+    /// <summary>Starts the analysis from a photo: a link for the scoresheet wizard on the phone (page foto/{token}).</summary>
     [HttpPost("scoresheet-link")]
     public Task<ScoresheetLinkDto> CreateScoresheetLink(string token) => media.CreateScoresheetLinkViaPhoneAsync(token, User);
 }

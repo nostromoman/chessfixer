@@ -18,7 +18,8 @@ public static class AppVersion
         [
             "Partijkaart: het knopje 'Analyse aanmaken' is een menu (…) geworden met 'Analyse aanmaken', 'Foto toevoegen' en 'Opmerking toevoegen'.",
             "Bij elke partij kunnen foto's worden bewaard (bijvoorbeeld voor een verslag op de website) en opmerkingen over gebeurtenissen tijdens de partij of eromheen. De kaart toont hoeveel er zijn.",
-            "Op de partijkaart van een lopende of gespeelde ronde staat een QR-code. Met je telefoon gescand kun je zonder in te loggen de analyse, foto's en opmerkingen toevoegen. Verwijderen kan alleen op de computer.",
+            "Op de partijkaart van een lopende of gespeelde ronde staat rechtsonder een QR-code. Met je telefoon gescand krijg je zonder in te loggen drie grote knoppen: 'Analyse maken' (via een foto van het notatieformulier, naspelen op het digitale bord of PGN plakken), 'Foto toevoegen' en 'Opmerking toevoegen'. Verwijderen kan alleen op de computer.",
+            "Analyse aanmaken op de computer: de QR-code bij 'Foto van het notatieformulier' is weg; daarvoor is nu de QR-code op de partijkaart.",
             "Naspelen op het digitale bord: de knop om de laatste zet te verwijderen staat nu direct naast die zet.",
             "Ratinglogboek: de kolom 'Door' is weg."
         ]),

@@ -355,7 +355,7 @@ public class GamePhoto
 
     public DateTime UploadedAt { get; set; }
 
-    /// <summary>Who added it: the display name of the user, or the name typed on the phone (may be empty).</summary>
+    /// <summary>The display name of the user who added it; null when added with a phone (no login).</summary>
     public string? UploadedBy { get; set; }
 
     /// <summary>Added with a phone via the QR code on the game card (no login).</summary>
@@ -372,7 +372,7 @@ public class GameNote
     public required string Text { get; set; }
     public DateTime CreatedAt { get; set; }
 
-    /// <summary>Who wrote it: the display name of the user, or the name typed on the phone (may be empty).</summary>
+    /// <summary>The display name of the user who wrote it; null when written on a phone (no login).</summary>
     public string? Author { get; set; }
 
     /// <summary>Added with a phone via the QR code on the game card (no login).</summary>

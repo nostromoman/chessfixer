@@ -90,15 +90,6 @@
             {
                 <span class="game-card-vs">VS</span>
             }
-            @if (HasActions && PhoneLink is { } link)
-            {
-                @* Scanned with a phone: add the analysis, photos and notes there. Click for a larger code. *@
-                <MudTooltip Text="@L["GameQrTooltip"]">
-                    <button type="button" class="game-card-qr" aria-label="@L["GameQrTitle"]" @onclick="() => ShowQrAsync(link)">
-                        @((MarkupString)QrCode.Svg(link))
-                    </button>
-                </MudTooltip>
-            }
         </div>
 
         @if (Game.Black is { } black)
@@ -111,10 +102,31 @@
         }
     </div>
 
-    @if (Editable && IsStarted && Game.Black is not null && (Game.Board is not null || Game.IsCatchUp))
+    @{
+        var canEnterResult = Editable && IsStarted && Game.Black is not null && (Game.Board is not null || Game.IsCatchUp);
+        var phoneLink = HasActions ? PhoneLink : null;
+    }
+    @if (canEnterResult || phoneLink is not null)
     {
+        @* Under the line: the result buttons in the middle, the QR code at the bottom right. *@
         <div class="game-card-actions">
-            <GameResultCell Game="Game" Editable="true" Disabled="Disabled" ShowResult="false" CanClear="CanClear" OnResult="OnResult" />
+            <div class="game-card-actions-result">
+                @if (canEnterResult)
+                {
+                    <GameResultCell Game="Game" Editable="true" Disabled="Disabled" ShowResult="false" CanClear="CanClear" OnResult="OnResult" />
+                }
+            </div>
+            @if (phoneLink is { } link)
+            {
+                @* Scanned with a phone: add the analysis, photos and notes there. Click for a larger code. *@
+                <div class="game-card-qr-cell">
+                    <MudTooltip Text="@L["GameQrTooltip"]">
+                        <button type="button" class="game-card-qr" aria-label="@L["GameQrTitle"]" @onclick="() => ShowQrAsync(link)">
+                            @((MarkupString)QrCode.Svg(link))
+                        </button>
+                    </MudTooltip>
+                </div>
+            }
         </div>
     }
 </MudPaper>

@@ -10,7 +10,7 @@ public class GameMediaTests : ApiTestBase
 {
     private static readonly byte[] Photo = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
 
-    private static MultipartFormDataContent PhotoForm(string? author = null)
+    private static MultipartFormDataContent PhotoForm()
     {
         var form = new MultipartFormDataContent();
         var photo = new ByteArrayContent(Photo);
@@ -19,7 +19,6 @@ public class GameMediaTests : ApiTestBase
         var thumbnail = new ByteArrayContent(Photo);
         thumbnail.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
         form.Add(thumbnail, "thumbnail", "thumbnail.jpg");
-        if (author is not null) form.Add(new StringContent(author), "author");
         return form;
     }
 
@@ -42,11 +41,11 @@ public class GameMediaTests : ApiTestBase
         Assert.False(page.CanAnalyse); // no result yet
         Assert.Empty(page.Photos);
 
-        var photo = await ReadAsync<GamePhotoDto>(await phone.PostAsync($"api/game-link/{token}/photos", PhotoForm(" Jan ")));
-        Assert.Equal("Jan", photo.UploadedBy);
+        var photo = await ReadAsync<GamePhotoDto>(await phone.PostAsync($"api/game-link/{token}/photos", PhotoForm()));
+        Assert.Null(photo.UploadedBy);
         Assert.True(photo.ViaPhone);
         var note = await ReadAsync<GameNoteDto>(await phone.PostAsJsonAsync($"api/game-link/{token}/notes",
-            new AddGameNoteRequest("Tijdnood op zet 30!", null)));
+            new AddGameNoteRequest("Tijdnood op zet 30!")));
         Assert.Null(note.Author);
         await AssertErrorAsync(await phone.PostAsJsonAsync($"api/game-link/{token}/notes", new AddGameNoteRequest("  ")),
             HttpStatusCode.BadRequest, ApiErrorCode.InvalidNote);
@@ -69,6 +68,16 @@ public class GameMediaTests : ApiTestBase
         Assert.True(page.CanAnalyse);
         var link = await ReadAsync<ScoresheetLinkDto>(await phone.PostAsync($"api/game-link/{token}/scoresheet-link", null));
         Assert.Equal(HttpStatusCode.OK, (await phone.PostAsync($"api/scoresheet-upload/{link.Token}/open", null)).StatusCode);
+
+        // Or replayed on the board / pasted as PGN: the moves are saved, once.
+        await AssertErrorAsync(await phone.PostAsJsonAsync($"api/game-link/{token}/moves", new ScoresheetPgnRequest(["e4", "e4"])),
+            HttpStatusCode.BadRequest, ApiErrorCode.InvalidPgn);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await phone.PostAsJsonAsync($"api/game-link/{token}/moves", new ScoresheetPgnRequest(["e4", "e5", "Nf3"]))).StatusCode);
+        page = await ReadAsync<GamePhoneDto>(await phone.GetAsync($"api/game-link/{token}"));
+        Assert.True(page.HasPgn);
+        await AssertErrorAsync(await phone.PostAsJsonAsync($"api/game-link/{token}/moves", new ScoresheetPgnRequest(["d4"])),
+            HttpStatusCode.Conflict, ApiErrorCode.GameHasMoves);
 
         await AssertErrorAsync(await phone.GetAsync("api/game-link/unknown-token"), HttpStatusCode.NotFound, ApiErrorCode.GameLinkInvalid);
     }

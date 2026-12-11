@@ -261,8 +261,10 @@ html, body {
 }
 
 .game-card-actions {
-    display: flex;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: end;
+    gap: 8px;
     margin-top: 12px;
     padding-top: 12px;
     border-top: 1px solid var(--mud-palette-lines-default);
@@ -1376,12 +1378,24 @@ button.schedule-slot {
     padding: 2px 6px;
 }
 
-/* The QR code of a game (phone page: analysis, photos, notes), under the score; a click shows it larger. */
+/* The result buttons in the middle column, the QR code in the right one. */
+.game-card-actions-result {
+    grid-column: 2;
+    display: flex;
+    justify-content: center;
+}
+
+.game-card-qr-cell {
+    grid-column: 3;
+    justify-self: end;
+}
+
+/* The QR code of a game (phone page: analysis, photos, notes), at the bottom right; a click shows it larger. */
 .game-card-qr {
     display: block;
     width: 64px;
     height: 64px;
-    margin: 8px auto 0;
+    margin: 0;
     padding: 0;
     border: 0;
     border-radius: 4px;
@@ -2303,6 +2317,56 @@ button.schedule-slot {
         padding: 0;
         align-items: stretch;
     }
+}
+
+/* The page of a game card's QR code: large buttons, easy to hit with a thumb. */
+.phone-big-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.phone-big-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    min-height: 96px;
+    padding: 16px;
+    border: 2px solid var(--mud-palette-primary);
+    border-radius: 12px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+}
+
+    .phone-big-button:active {
+        background: var(--mud-palette-action-default-hover);
+    }
+
+    .phone-big-button:disabled,
+    .phone-big-button.disabled {
+        opacity: 0.5;
+        pointer-events: none;
+    }
+
+    .phone-big-button .mud-icon-root {
+        font-size: 2.5rem;
+        color: var(--mud-palette-primary);
+    }
+
+.phone-big-button-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.phone-big-button-help {
+    font-size: 0.85rem;
+    color: var(--mud-palette-text-secondary);
 }
 
 /* Saving at the bottom of the phone's screen, always in reach. */

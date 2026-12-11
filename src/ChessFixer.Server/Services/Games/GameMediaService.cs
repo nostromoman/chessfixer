@@ -17,7 +17,11 @@ namespace ChessFixer.Server.Services.Games;
 /// (no login: the game's <see cref="Game.PhoneToken"/> is the key). The phone can also start the analysis from there:
 /// it gets a scoresheet link (<see cref="ScoresheetService"/>) and continues on the phone page of that link.
 /// </summary>
-public class GameMediaService(ChessFixerDbContext db, ScoresheetService scoresheets, IHubContext<TournamentHub> hub)
+public class GameMediaService(
+    ChessFixerDbContext db,
+    ScoresheetService scoresheets,
+    TournamentService tournaments,
+    IHubContext<TournamentHub> hub)
 {
     /// <summary>The small version of a photo is sent by the browser too (about 400 px); generous for a PNG.</summary>
     public const int MaxThumbnailBytes = 1024 * 1024;
@@ -115,17 +119,25 @@ public class GameMediaService(ChessFixerDbContext db, ScoresheetService scoreshe
             media.Notes);
     }
 
-    public async Task<GamePhotoDto> AddPhotoViaPhoneAsync(string token, byte[] image, string? contentType, byte[] thumbnail,
-        string? author)
+    public async Task<GamePhotoDto> AddPhotoViaPhoneAsync(string token, byte[] image, string? contentType, byte[] thumbnail)
     {
         var game = await PhoneGameAsync(token);
-        return await StorePhotoAsync(game, image, contentType, thumbnail, Author(author), viaPhone: true);
+        return await StorePhotoAsync(game, image, contentType, thumbnail, null, viaPhone: true);
+    }
+
+    /// <summary>The phone saves the moves it replayed on the board or pasted as PGN; the analysis starts.</summary>
+    public async Task SaveMovesViaPhoneAsync(string token, ScoresheetPgnRequest request)
+    {
+        var game = await PhoneGameAsync(token);
+        if (game.Pgn is not null) throw new ApiException(ApiErrorCode.GameHasMoves);
+        var pgn = await scoresheets.BuildPgnAsync(game.Id, request with { FromPhoto = false });
+        await tournaments.SetPgnAsync(game.Round.TournamentId, game.Id, pgn.Pgn);
     }
 
     public async Task<GameNoteDto> AddNoteViaPhoneAsync(string token, AddGameNoteRequest request)
     {
         var game = await PhoneGameAsync(token);
-        return await StoreNoteAsync(game, request.Text, Author(request.Author), viaPhone: true);
+        return await StoreNoteAsync(game, request.Text, null, viaPhone: true);
     }
 
     public async Task<(byte[] Data, string ContentType)?> GetImageViaPhoneAsync(string token, int photoId, bool thumbnail)
@@ -201,14 +213,6 @@ public class GameMediaService(ChessFixerDbContext db, ScoresheetService scoreshe
         UserSession.GetUserId(user) is { } id
             ? await db.Users.Where(u => u.Id == id).Select(u => u.DisplayName).SingleOrDefaultAsync()
             : null;
-
-    /// <summary>The name typed on the phone: trimmed, empty is unknown.</summary>
-    private static string? Author(string? name)
-    {
-        name = name?.Trim();
-        if (string.IsNullOrEmpty(name)) return null;
-        return name.Length <= GameNoteRules.MaxAuthorLength ? name : name[..GameNoteRules.MaxAuthorLength];
-    }
 
     /// <summary>The game cards show how many photos and notes there are: let the open pages reload.</summary>
     private async Task NotifyAsync(int tournamentId) =>
