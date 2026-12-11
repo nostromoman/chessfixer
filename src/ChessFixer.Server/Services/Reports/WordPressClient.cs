@@ -81,6 +81,19 @@ public class WordPressClient(IHttpClientFactory httpClients) : IWordPressClient
         return new WordPressPost(post.Id, post.Link ?? "");
     }
 
+    /// <summary>
+    /// Like a browser, the client says who it is and that it wants JSON. Web hosts with a firewall (mod_security and
+    /// the like) answer a request without a User-Agent or Accept header with 406 Not Acceptable.
+    /// </summary>
+    public static void Configure(HttpClient client)
+    {
+        // Uploading the photos of a whole tournament can take a while on a slow site.
+        client.Timeout = TimeSpan.FromMinutes(2);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; ChessFixer/1.0; +https://wordpress.org/)");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        client.DefaultRequestHeaders.Accept.ParseAdd("*/*;q=0.8");
+    }
+
     /// <summary>The address of the REST API of the site: {site}/wp-json/wp/v2/.</summary>
     public static string ApiBase(AppSettings settings) => $"{settings.WordPressUrl.TrimEnd('/')}/wp-json/wp/v2/";
 
@@ -123,6 +136,8 @@ public class WordPressClient(IHttpClientFactory httpClients) : IWordPressClient
                 {
                     401 or 403 => $"WordPress weigert de inlog: controleer de gebruikersnaam en het applicatiewachtwoord, en of deze gebruiker berichten mag schrijven. {error?.Message}".Trim(),
                     404 => "Op dit adres is geen WordPress REST API gevonden. Controleer het adres van de website.",
+                    406 => "De webhost blokkeert het verzoek (406 Not Acceptable), meestal door een firewall of beveiligingsregel " +
+                           "(mod_security, Wordfence, Cloudflare). Vraag de webhost om verzoeken naar /wp-json/ van ChessFixer toe te staan.",
                     _ => $"WordPress gaf een fout ({(int)response.StatusCode}): {error?.Message ?? response.ReasonPhrase}"
                 });
             }
