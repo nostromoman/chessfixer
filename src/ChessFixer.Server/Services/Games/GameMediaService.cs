@@ -101,6 +101,9 @@ public class GameMediaService(
         return game;
     }
 
+    /// <summary>The game of a usable QR code; otherwise GameLinkInvalid.</summary>
+    public async Task<int> GameIdViaPhoneAsync(string token) => (await PhoneGameAsync(token)).Id;
+
     public async Task<GamePhoneDto> GetPhoneAsync(string token)
     {
         var game = await PhoneGameAsync(token);

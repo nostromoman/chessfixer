@@ -89,8 +89,9 @@
             break;
         case Stage.Done:
             <MudAlert Severity="Severity.Success" Class="mb-3">@L["PhoneDone"]</MudAlert>
+            @* From a game card's QR code the analysis can be seen there without logging in. *@
             <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Filled.QueryStats"
-                       Href="@($"games/{_info?.GameId}")">@L["PhoneOpenAnalysis"]</MudButton>
+                       Href="@(GameToken is { Length: > 0 } ? $"partij/{Uri.EscapeDataString(GameToken)}?analyse=true" : $"games/{_info?.GameId}")">@L["PhoneOpenAnalysis"]</MudButton>
             break;
     }
     @if (GameToken is { Length: > 0 } && _stage != Stage.Board)
@@ -106,6 +107,11 @@
 
     /// <summary>Opened from the page of a game card's QR code (partij/{token}): the way back.</summary>
     [SupplyParameterFromQuery(Name = "partij")] public string? GameToken { get; set; }
+
+    /// <summary>The photo was already taken and sent on the page of the game card's QR code: read it right away.</summary>
+    [SupplyParameterFromQuery(Name = "lees")] public int? ReadPhotoId { get; set; }
+
+    private bool _readNow;
 
     /// <summary>Scaled down on the phone before sending: plenty to read handwriting.</summary>
     private const int MaxPhotoPixels = 2000;
@@ -130,7 +136,13 @@
         {
             _info = await Api.OpenScoresheetUploadAsync(Token);
             _wizard = _info.Wizard;
-            if (_wizard is null) _stage = Stage.Photo;
+            if (ReadPhotoId is { } photoId && _wizard is null or { ReadStatus: ScoresheetReadStatus.None, Review: null })
+            {
+                _wizard = new ScoresheetWizardDto(photoId, _info.GameId, DateTime.UtcNow, ScoresheetReadStatus.Reading, null, null, "", null);
+                _stage = Stage.Read;
+                _readNow = true;
+            }
+            else if (_wizard is null) _stage = Stage.Photo;
             else if (_wizard.Review is { } review) ToBoard(review);
             else _stage = Stage.Read;
         }
@@ -142,8 +154,16 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender) return;
+        if (_readNow)
+        {
+            // Without the photo id in the address, a reload continues (or waits) instead of reading again.
+            _readNow = false;
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("lees", (int?)null), replace: true);
+            await ReadAsync();
+        }
         // Reloaded while Claude was reading: wait for it.
-        if (firstRender && _wizard is { ReadStatus: ScoresheetReadStatus.Reading }) await PollAsync();
+        else if (_wizard is { ReadStatus: ScoresheetReadStatus.Reading }) await PollAsync();
     }
 
     private void Fail(Exception e)

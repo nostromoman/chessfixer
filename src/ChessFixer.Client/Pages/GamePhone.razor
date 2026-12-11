@@ -7,6 +7,7 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @inject IDialogService Dialogs
+@implements IDisposable
 
 @* The page behind the QR code on a game card, opened on a phone: no login (the game's token in the link is the key).
    Three large buttons: make the analysis, add a photo, add a note. The analysis can be made as on the computer:
@@ -14,7 +15,7 @@
    pasted PGN. Removing photos and notes is only possible on the computer. *@
 <PageTitle>@(_game is { } title ? $"{title.White} – {title.Black}" : L["AppTitle"])</PageTitle>
 
-<MudPaper Elevation="3" Class="@(_view == View.Board ? "phone-wizard wide" : "phone-wizard")">
+<MudPaper Elevation="3" Class="@(_view is View.Board or View.ShowAnalysis ? "phone-wizard wide" : "phone-wizard")">
     @if (_error is not null)
     {
         <MudAlert Severity="Severity.Error">@_error</MudAlert>
@@ -44,13 +45,14 @@
 
         @* The file input stays on the page while the photos are read from it. *@
         <InputFile id="game-phone-photos" OnChange="PhotosChosenAsync" accept="image/*" multiple hidden disabled="@_busy" />
+        <InputFile id="game-phone-scoresheet" OnChange="ScoresheetTakenAsync" accept="image/*" capture="environment" hidden disabled="@_busy" />
 
         @switch (_view)
         {
             case View.Home:
                 <div class="phone-big-buttons">
-                    @(BigButton(Icons.Material.Filled.QueryStats, L["PhoneGameAnalyse"],
-                        game.HasPgn ? L["PhoneOpenAnalysis"] : null, () => _view = View.Analysis))
+                    @(BigButton(Icons.Material.Filled.QueryStats, game.HasPgn ? L["PhoneOpenAnalysis"] : L["PhoneGameAnalyse"],
+                        null, () => game.HasPgn ? ShowAnalysisAsync() : Go(View.Analysis)))
                     <label for="game-phone-photos" class="phone-big-button @(_busy ? "disabled" : "")">
                         <MudIcon Icon="@Icons.Material.Filled.AddAPhoto" />
                         <span class="phone-big-button-title">@L["GameAddPhoto"]</span>
@@ -87,8 +89,18 @@
                 }
                 else
                 {
+                    @if (_uploading)
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-1">@L["PhoneUploadSending"]</MudText>
+                        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-3" />
+                    }
                     <div class="phone-big-buttons">
-                        @(BigButton(Icons.Material.Filled.DocumentScanner, L["WizardMethodPhoto"], L["PhoneGameMethodPhotoHelp"], StartPhotoAsync))
+                        @* Straight to the camera: the photo is sent, and the scoresheet page reads and checks it. *@
+                        <label for="game-phone-scoresheet" class="phone-big-button @(_busy ? "disabled" : "")">
+                            <MudIcon Icon="@Icons.Material.Filled.DocumentScanner" />
+                            <span class="phone-big-button-title">@L["WizardMethodPhoto"]</span>
+                            <span class="phone-big-button-help">@L["PhoneGameMethodPhotoHelp"]</span>
+                        </label>
                         @(BigButton(Icons.Material.Filled.Grid4x4, L["WizardMethodBoard"], L["WizardMethodBoardHelp"],
                             () => ToBoard(new ScoresheetReviewDto([]), appendOnly: true)))
                         @(BigButton(Icons.Material.Filled.ContentPaste, L["WizardMethodPgn"], L["WizardMethodPgnHelp"], () => _view = View.Pgn))
@@ -118,7 +130,20 @@
                 break;
 
             case View.Done:
-                <MudAlert Severity="Severity.Success">@L["PhoneDone"]</MudAlert>
+                <MudAlert Severity="Severity.Success" Class="mb-3">@L["PgnSaved"]</MudAlert>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                           StartIcon="@Icons.Material.Filled.QueryStats" OnClick="ShowAnalysisAsync">@L["PhoneOpenAnalysis"]</MudButton>
+                break;
+
+            case View.ShowAnalysis:
+                @if (_analysis is null)
+                {
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                }
+                else
+                {
+                    <AnalysisView Game="_analysis" />
+                }
                 break;
 
             case View.Photos:
@@ -149,7 +174,10 @@
 @code {
     [Parameter] public string Token { get; set; } = "";
 
-    private enum View { Home, Analysis, Pgn, Board, Done, Photos, Notes }
+    /// <summary>Back from the scoresheet page after saving the moves: open with the analysis.</summary>
+    [SupplyParameterFromQuery(Name = "analyse")] public bool OpenAnalysis { get; set; }
+
+    private enum View { Home, Analysis, Pgn, Board, Done, ShowAnalysis, Photos, Notes }
 
     private View _view = View.Home;
     private GamePhoneDto? _game;
@@ -158,7 +186,46 @@
     private bool _busy;
     private bool _uploading;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    private bool _disposed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (OpenAnalysis && _game is { HasPgn: true }) await ShowAnalysisAsync();
+    }
+
+    public void Dispose() => _disposed = true;
+
+    private Task Go(View view)
+    {
+        _view = view;
+        return Task.CompletedTask;
+    }
+
+    // ----- The analysis, read-only; reloaded every few seconds while the engine works -----
+
+    private GameAnalysisDto? _analysis;
+
+    private async Task ShowAnalysisAsync()
+    {
+        _view = View.ShowAnalysis;
+        _analysis = null;
+        StateHasChanged();
+        while (!_disposed && _view == View.ShowAnalysis)
+        {
+            try
+            {
+                _analysis = await Api.GetGameAnalysisViaPhoneAsync(Token);
+                StateHasChanged();
+            }
+            catch (Exception e) when (e is ApiClientException or HttpRequestException)
+            {
+                // Try again at the next tick (a phone often loses its connection for a moment).
+            }
+            if (_analysis?.Analysis.Status is AnalysisStatus.Done or AnalysisStatus.Failed or AnalysisStatus.None) return;
+            await Task.Delay(3000);
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -197,6 +264,7 @@
             View.Pgn => View.Analysis,
             View.Board when _fromPgn => View.Pgn,
             View.Board => View.Analysis,
+            View.Done or View.ShowAnalysis => View.Home,
             _ => View.Home
         };
         if (_view == View.Home) await LoadAsync();
@@ -204,23 +272,36 @@
 
     // ----- The analysis -----
 
-    /// <summary>From a photo: the scoresheet page does that (photo, reading by Claude, checking on the board).</summary>
-    private async Task StartPhotoAsync()
+    /// <summary>
+    /// The photo of the scoresheet was taken: it is sent with a scoresheet link, and the scoresheet page goes on
+    /// from there (reading by Claude, checking on the board, saving).
+    /// </summary>
+    private async Task ScoresheetTakenAsync(InputFileChangeEventArgs e)
     {
-        _busy = true;
+        _busy = _uploading = true;
         try
         {
+            var photo = await PreparedPhoto.FromAsync(e.File);
             var link = await Api.CreateScoresheetLinkViaPhoneAsync(Token);
-            Navigation.NavigateTo($"foto/{Uri.EscapeDataString(link.Token)}?partij={Uri.EscapeDataString(Token)}");
+            var uploaded = await Api.UploadScoresheetViaLinkAsync(link.Token, photo.Data, photo.ContentType);
+            Navigation.NavigateTo($"foto/{Uri.EscapeDataString(link.Token)}?partij={Uri.EscapeDataString(Token)}&lees={uploaded.Id}");
         }
-        catch (Exception e) when (e is ApiClientException or HttpRequestException)
+        catch (IOException)
         {
-            Snackbar.Add(Message(e), Severity.Error);
+            Snackbar.Add(L["Error_InvalidScoresheetImage"], Severity.Error);
+        }
+        catch (OperationCanceledException)
+        {
+            Snackbar.Add(L["PhoneUploadStuck"], Severity.Error);
+        }
+        catch (Exception ex) when (ex is ApiClientException or HttpRequestException)
+        {
+            Snackbar.Add(Message(ex), Severity.Error);
             await LoadAsync(); // e.g. the moves were added meanwhile
         }
         finally
         {
-            _busy = false;
+            _busy = _uploading = false;
         }
     }
 

@@ -200,6 +200,10 @@ public class TournamentApi(HttpClient http, ServerAuthenticationStateProvider au
     public Task<GamePhoneDto> GetGamePhoneAsync(string token) =>
         SendAsync<GamePhoneDto>(HttpMethod.Get, GameLinkUrl(token));
 
+    /// <summary>The moves with the analysis, read-only.</summary>
+    public Task<GameAnalysisDto> GetGameAnalysisViaPhoneAsync(string token) =>
+        SendAsync<GameAnalysisDto>(HttpMethod.Get, GameLinkUrl(token, "/analysis"));
+
     public Task<GamePhotoDto> AddGamePhotoViaPhoneAsync(string token, PreparedPhoto photo) =>
         SendAsync<GamePhotoDto>(HttpMethod.Post, GameLinkUrl(token, "/photos"), PhotoForm(photo));
 

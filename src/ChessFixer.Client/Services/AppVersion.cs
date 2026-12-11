@@ -20,6 +20,8 @@ public static class AppVersion
             "Bij elke partij kunnen foto's worden bewaard (bijvoorbeeld voor een verslag op de website) en opmerkingen over gebeurtenissen tijdens de partij of eromheen. De kaart toont hoeveel er zijn.",
             "Op de partijkaart van een lopende of gespeelde ronde staat rechtsonder een QR-code. Met je telefoon gescand krijg je zonder in te loggen drie grote knoppen: 'Analyse maken' (via een foto van het notatieformulier, naspelen op het digitale bord of PGN plakken), 'Foto toevoegen' en 'Opmerking toevoegen'. Verwijderen kan alleen op de computer.",
             "Analyse aanmaken op de computer: de QR-code bij 'Foto van het notatieformulier' is weg; daarvoor is nu de QR-code op de partijkaart.",
+            "Telefoon: 'Foto van het notatieformulier' opent meteen de camera; daarna leest Claude de zetten. Na het opslaan van de zetten is de analyse ook op de telefoon te bekijken.",
+            "Partijkaart: de uitslagknoppen (en het potloodje) staan bovenaan, direct onder de lijn; de QR-code is wat groter.",
             "Naspelen op het digitale bord: de knop om de laatste zet te verwijderen staat nu direct naast die zet.",
             "Ratinglogboek: de kolom 'Door' is weg."
         ]),

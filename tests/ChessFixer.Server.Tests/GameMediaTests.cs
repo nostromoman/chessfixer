@@ -76,6 +76,8 @@ public class GameMediaTests : ApiTestBase
             (await phone.PostAsJsonAsync($"api/game-link/{token}/moves", new ScoresheetPgnRequest(["e4", "e5", "Nf3"]))).StatusCode);
         page = await ReadAsync<GamePhoneDto>(await phone.GetAsync($"api/game-link/{token}"));
         Assert.True(page.HasPgn);
+        var analysis = await ReadAsync<GameAnalysisDto>(await phone.GetAsync($"api/game-link/{token}/analysis"));
+        Assert.Equal(game.Id, analysis.GameId);
         await AssertErrorAsync(await phone.PostAsJsonAsync($"api/game-link/{token}/moves", new ScoresheetPgnRequest(["d4"])),
             HttpStatusCode.Conflict, ApiErrorCode.GameHasMoves);
 

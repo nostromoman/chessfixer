@@ -1,3 +1,4 @@
+using ChessFixer.Server.Services.Analysis;
 using ChessFixer.Server.Services.Auth;
 using ChessFixer.Server.Services.Games;
 using ChessFixer.Shared.Dtos;
@@ -16,8 +17,13 @@ namespace ChessFixer.Server.Controllers;
 [Route("api/game-link/{token}")]
 [AllowAnonymous]
 [EnableRateLimiting(ScoresheetUploadController.RateLimitPolicy)]
-public class GamePhoneController(GameMediaService media) : ControllerBase
+public class GamePhoneController(GameMediaService media, GameAnalysisService analyses) : ControllerBase
 {
+    /// <summary>The moves with the analysis, read-only (polled on the phone while the analysis runs).</summary>
+    [HttpGet("analysis")]
+    [NoActivityLog]
+    public async Task<GameAnalysisDto> Analysis(string token) => await analyses.GetAsync(await media.GameIdViaPhoneAsync(token));
+
     [HttpGet]
     [NoActivityLog]
     public Task<GamePhoneDto> Get(string token) => media.GetPhoneAsync(token);
