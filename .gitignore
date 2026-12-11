@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # Automatic database backups made before migrating
 *.db.*.bak
+
+# Local notes (contains secrets)
+/README
