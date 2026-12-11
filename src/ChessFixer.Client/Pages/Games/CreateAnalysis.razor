@@ -83,6 +83,7 @@
     {
         <MoveReview @key="_boardKey" @ref="_review" Review="_startReview"
                     PhotoUrl="@(_wizard is null ? null : TournamentApi.ScoresheetImageUrl(_wizard.GameId, _wizard.PhotoId))"
+                    AppendOnly="@(_method == Method.Board && !Edit)"
                     OnChange="ScheduleSave" />
     }
     else

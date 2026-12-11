@@ -139,11 +139,14 @@ else
 }
 
 @code {
-    private enum PlayerStatus { Waiting, WaitingForBoard, Playing, Bye, NoOpponent, Absent, Withdrawn, Finished }
+    private enum PlayerStatus { Waiting, WaitingForBoard, Playing, Bye, NoOpponent, Absent, Withdrawn, Finished, AllPlayed }
 
     [Parameter, EditorRequired] public TournamentDto Tournament { get; set; } = null!;
     [Parameter, EditorRequired] public List<TournamentPlayerDto> Participants { get; set; } = [];
     [Parameter, EditorRequired] public List<RoundDto> Rounds { get; set; } = [];
+
+    /// <summary>Competition only: the cross table with the open games, to see who has played all their games.</summary>
+    [Parameter] public CompetitionScheduleDto? Schedule { get; set; }
 
     /// <summary>The central player list by id: for searching, and for names and photos.</summary>
     [Parameter, EditorRequired] public IReadOnlyDictionary<int, PlayerDto> Players { get; set; } = null!;
@@ -175,12 +178,13 @@ else
     {
         if (!player.IsActive) return PlayerStatus.Withdrawn;
         if (Tournament.State == TournamentState.Closed) return PlayerStatus.Finished;
-        if (Tournament.State != TournamentState.RoundActive) return player.IsPresent ? PlayerStatus.Waiting : PlayerStatus.Absent;
+        if (Tournament.State != TournamentState.RoundActive)
+            return HasPlayedAll(player) ? PlayerStatus.AllPlayed : player.IsPresent ? PlayerStatus.Waiting : PlayerStatus.Absent;
 
         var round = Rounds.LastOrDefault(r => r.IsStarted);
         var game = round?.Games.FirstOrDefault(g => !g.IsCatchUp
                                                     && (g.White.PlayerId == player.PlayerId || g.Black?.PlayerId == player.PlayerId));
-        return game switch
+        var status = game switch
         {
             null => player.IsPresent ? PlayerStatus.Waiting : PlayerStatus.Absent, // joined during this round
             { Result: GameResult.Absent } => PlayerStatus.Absent,
@@ -190,6 +194,22 @@ else
             { Result: GameResult.NotPlayed } => PlayerStatus.Playing,
             _ => player.IsPresent ? PlayerStatus.Waiting : PlayerStatus.Absent // game finished, waiting for the others
         };
+        // Not playing (any more) this round and nothing left to play: no next round for this player.
+        return status is PlayerStatus.Waiting or PlayerStatus.Absent or PlayerStatus.NoOpponent && HasPlayedAll(player) ? PlayerStatus.AllPlayed : status;
+    }
+
+    /// <summary>
+    /// Competition: the player has no open games left against the players still in the competition (played in the
+    /// rounds or as catch-up games), so there is no next round for them. A game in progress is not open, so this
+    /// is checked after the game of the current round.
+    /// </summary>
+    private bool HasPlayedAll(TournamentPlayerDto player)
+    {
+        if (!IsCompetition || Schedule is null || Tournament.RoundsStarted == 0) return false;
+        var active = Schedule.Players.Where(p => p.IsActive).Select(p => p.PlayerId).ToHashSet();
+        if (active.Count < 2) return false;
+        return !Schedule.OpenGames.Any(g => active.Contains(g.PlayerA) && active.Contains(g.PlayerB)
+                                            && (g.PlayerA == player.PlayerId || g.PlayerB == player.PlayerId));
     }
 
     /// <summary>During a round a player cannot be switched off (the server refuses it too); switching on is allowed.</summary>
@@ -212,6 +232,7 @@ else
         PlayerStatus.Playing => Color.Success,
         PlayerStatus.Bye or PlayerStatus.NoOpponent => Color.Info,
         PlayerStatus.Absent => Color.Secondary,
+        PlayerStatus.AllPlayed => Color.Success,
         PlayerStatus.Waiting or PlayerStatus.WaitingForBoard => Color.Warning,
         _ => Color.Default
     };

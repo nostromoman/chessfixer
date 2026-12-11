@@ -30,10 +30,11 @@
         }
         @if (CanHavePgn && OnPgn.HasDelegate)
         {
-            <MudTooltip Text="@(Game.HasPgn ? L["PgnEdit"] : L["PgnAdd"])" Class="game-card-pgn">
+            @* With moves the button opens the analysis (the moves can be changed there); without, it creates it. *@
+            <MudTooltip Text="@(Game.HasPgn ? L["PhoneOpenAnalysis"] : L["PgnAdd"])" Class="game-card-pgn">
                 <MudIconButton Icon="@(Game.HasPgn ? Icons.Material.Filled.Description : Icons.Material.Outlined.NoteAdd)"
                                Color="@(Game.HasPgn ? Color.Primary : Color.Default)" Size="Size.Small"
-                               Disabled="Disabled" aria-label="@(Game.HasPgn ? L["PgnEdit"] : L["PgnAdd"])" OnClick="() => OnPgn.InvokeAsync()" />
+                               Disabled="Disabled" aria-label="@(Game.HasPgn ? L["PhoneOpenAnalysis"] : L["PgnAdd"])" OnClick="() => OnPgn.InvokeAsync()" />
             </MudTooltip>
         }
     </div>
@@ -69,7 +70,7 @@
     @if (Editable && IsStarted && Game.Black is not null && (Game.Board is not null || Game.IsCatchUp))
     {
         <div class="game-card-actions">
-            <GameResultCell Game="Game" Editable="true" Disabled="Disabled" ShowResult="false" OnResult="OnResult" />
+            <GameResultCell Game="Game" Editable="true" Disabled="Disabled" ShowResult="false" CanClear="CanClear" OnResult="OnResult" />
         </div>
     }
 </MudPaper>
@@ -85,6 +86,9 @@
 
     [Parameter] public bool Editable { get; set; }
     [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>The result can be cleared (the game is open again); not in an earlier round, only corrected.</summary>
+    [Parameter] public bool CanClear { get; set; } = true;
     [Parameter, EditorRequired] public IReadOnlyDictionary<int, PlayerDto> Players { get; set; } = null!;
     /// <summary>The card is about to move to another group (result just entered): plays the leave animation.</summary>
     [Parameter] public bool Leaving { get; set; }

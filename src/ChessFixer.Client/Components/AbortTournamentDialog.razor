@@ -1,0 +1,55 @@
+@inject IStringLocalizer<Strings> L
+
+@* Confirmation before aborting a tournament: it is deleted with all its rounds and games. Because this cannot be
+   undone, the leader has to type a confirmation sentence (not case sensitive) before the button is enabled. *@
+<MudDialog>
+    <TitleContent>
+        <div class="d-flex align-center gap-2">
+            <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Error" />
+            <MudText Typo="Typo.h6">@L["AbortConfirmTitle"]</MudText>
+        </div>
+    </TitleContent>
+    <DialogContent>
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-3">
+            @L["AbortConfirmWarning", Title]
+        </MudAlert>
+        @if (GameCount > 0)
+        {
+            <MudText Typo="Typo.body1" Class="mb-3"><b>@L["AbortConfirmGamesLost", GameCount]</b></MudText>
+        }
+        <MudText Typo="Typo.body2" Class="mb-2">@L["AbortConfirmType", ConfirmationText]</MudText>
+        <MudTextField T="string" @bind-Value="_typed" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      Placeholder="@ConfirmationText" AutoFocus="true" OnKeyUp="OnKeyUp" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">@L["GoBack"]</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.DeleteForever"
+                   Disabled="@(!IsConfirmed)" OnClick="Confirm">@L["AbortTournament"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter] public string Title { get; set; } = "";
+
+    /// <summary>Number of games with a result that will be lost.</summary>
+    [Parameter] public int GameCount { get; set; }
+
+    private string? _typed;
+
+    private string ConfirmationText => L["AbortConfirmSentence"];
+
+    private bool IsConfirmed =>
+        string.Equals(_typed?.Trim(), ConfirmationText, StringComparison.CurrentCultureIgnoreCase);
+
+    private void Confirm()
+    {
+        if (IsConfirmed) Dialog.Close(true);
+    }
+
+    private void OnKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") Confirm();
+    }
+}

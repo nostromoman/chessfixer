@@ -1,6 +1,7 @@
 ﻿@inject IStringLocalizer<Strings> L
 
-@* Title of a tournament, with a red power button that closes the tournament (not shown once it is closed). *@
+@* Title of a tournament, with a red power button that closes the tournament and a button that aborts (deletes) it;
+   neither is shown once it is closed. *@
 <div class="d-flex align-start justify-space-between gap-2 mb-4">
     <div style="min-width: 0">
         <MudText Typo="Typo.h4">@Tournament.Title</MudText>
@@ -15,10 +16,16 @@
 
     @if (Tournament.State != TournamentState.Closed)
     {
-        <MudTooltip Text="@(CanClose ? L["CloseTournament"] : L["CloseBlockedInRound"])">
-            <MudIconButton Icon="@Icons.Material.Filled.PowerSettingsNew" Color="Color.Error" aria-label="@L["CloseTournament"]"
-                           Disabled="@(!CanClose || Disabled)" OnClick="OnClose" />
-        </MudTooltip>
+        <div class="d-flex align-center flex-shrink-0">
+            <MudTooltip Text="@L["AbortTournament"]">
+                <MudIconButton Icon="@Icons.Material.Filled.DeleteForever" Color="Color.Error" aria-label="@L["AbortTournament"]"
+                               Disabled="Disabled" OnClick="OnAbort" />
+            </MudTooltip>
+            <MudTooltip Text="@(CanClose ? L["CloseTournament"] : L["CloseBlockedInRound"])">
+                <MudIconButton Icon="@Icons.Material.Filled.PowerSettingsNew" Color="Color.Error" aria-label="@L["CloseTournament"]"
+                               Disabled="@(!CanClose || Disabled)" OnClick="OnClose" />
+            </MudTooltip>
+        </div>
     }
 </div>
 
@@ -29,4 +36,7 @@
     [Parameter] public bool CanClose { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Aborting deletes the tournament with all its games; possible at any time until it is closed.</summary>
+    [Parameter] public EventCallback OnAbort { get; set; }
 }

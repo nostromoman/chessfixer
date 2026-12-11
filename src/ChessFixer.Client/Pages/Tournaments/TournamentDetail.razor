@@ -5,7 +5,8 @@
 @inject NavigationManager Navigation
 
 @* One tournament: progress, and tabs for the rules (settings), players, rounds and standings, the schedule (cross
-   table, competition only) and the report once closed. The red power button in the header closes the tournament. *@
+   table, competition only) and the report once closed. The red power button in the header closes the tournament;
+   the delete button next to it aborts it (deletes it with all its games). *@
 <PageTitle>@(Tournament?.Title ?? L["Tournament"])</PageTitle>
 
 @if (IsLoading)
@@ -18,7 +19,7 @@ else if (IsNotFound || Tournament is null)
 }
 else
 {
-    <TournamentHeader Tournament="Tournament" CanClose="CanClose" Disabled="IsBusy" OnClose="CloseAsync" />
+    <TournamentHeader Tournament="Tournament" CanClose="CanClose" Disabled="IsBusy" OnClose="CloseAsync" OnAbort="AbortAsync" />
 
     <MudPaper Class="pa-4 mb-4" Elevation="1">
         <div class="d-flex align-center gap-3 mb-4">
@@ -173,7 +174,7 @@ else
                 </div>
             </MudTabPanel>
             <MudTabPanel Text="@($"{L["Players"]} ({ActivePlayerCount})")" Icon="@Icons.Material.Filled.People">
-                <TournamentPlayersTab Tournament="Tournament" Participants="_participants" Rounds="_rounds"
+                <TournamentPlayersTab Tournament="Tournament" Participants="_participants" Rounds="_rounds" Schedule="_schedule"
                                       Players="_players" CanChangePlayers="CanChangePlayers" Disabled="IsBusy" Run="RunAsync"
                                       OnOpenPlayer="OpenPlayer" />
             </MudTabPanel>
@@ -427,6 +428,27 @@ else
         if (IsClosed) _activeTab = ReportTab;
     }
 
+    /// <summary>Aborts the tournament: after a confirmation (typed sentence) it is deleted with all its games.</summary>
+    private async Task AbortAsync()
+    {
+        var gameCount = _rounds.Where(r => r.IsStarted).SelectMany(r => r.Games)
+            .Count(g => g.Black is not null && g.Result != GameResult.NotPlayed);
+        var dialog = await Dialogs.ShowAsync<AbortTournamentDialog>(null,
+            new DialogParameters<AbortTournamentDialog>
+            {
+                { d => d.Title, Tournament!.Title },
+                { d => d.GameCount, gameCount }
+            },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        if (await dialog.Result is not { Canceled: false }) return;
+
+        await RunAsync(async () =>
+        {
+            await Api.DeleteTournamentAsync(Id);
+            Navigation.NavigateTo("tournament");
+        }, L["TournamentAborted"]);
+    }
+
     /// <summary>Competition: the leader picked an open game in the schedule; ask for the colors and the result.</summary>
     private async Task CatchUpAsync(OpenGameDto game)
     {
@@ -451,9 +473,12 @@ else
         await RunAsync(() => Api.AddCatchUpGameAsync(Id, request), L["CatchUpSaved"]);
     }
 
-    /// <summary>Creates the analysis, or changes the moves, on the digital board (a page of its own).</summary>
+    /// <summary>A game with moves opens its analysis (where the moves can be changed); otherwise the analysis is
+    /// created (a page of its own).</summary>
     private void EditMoves(GameDto game) =>
-        Navigation.NavigateTo(CreateAnalysis.Url(Id, game.Id, Navigation.ToBaseRelativePath(Navigation.Uri), edit: game.HasPgn));
+        Navigation.NavigateTo(game.HasPgn
+            ? $"games/{game.Id}"
+            : CreateAnalysis.Url(Id, game.Id, Navigation.ToBaseRelativePath(Navigation.Uri)));
 
     private Task GenerateReportAsync(GenerateReportRequest request) =>
         RunAsync(() => Api.GenerateReportAsync(Id, request), L["ReportRequested"]);

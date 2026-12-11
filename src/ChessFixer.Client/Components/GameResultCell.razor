@@ -32,8 +32,11 @@ else
             {
                 <MudMenuItem OnClick="() => OnResult.InvokeAsync(result)">@L[$"Result_{result}"]</MudMenuItem>
             }
-            <MudDivider />
-            <MudMenuItem OnClick="() => OnResult.InvokeAsync(GameResult.NotPlayed)">@L["ClearResult"]</MudMenuItem>
+            @if (CanClear)
+            {
+                <MudDivider />
+                <MudMenuItem OnClick="() => OnResult.InvokeAsync(GameResult.NotPlayed)">@L["ClearResult"]</MudMenuItem>
+            }
         </MudMenu>
     </div>
 }
@@ -51,6 +54,9 @@ else
 
     /// <summary>False when the result is already shown elsewhere: then only the edit menu is shown.</summary>
     [Parameter] public bool ShowResult { get; set; } = true;
+
+    /// <summary>Offer "clear result" in the edit menu; false for an earlier round, where a result can only be corrected.</summary>
+    [Parameter] public bool CanClear { get; set; } = true;
 
     [Parameter] public EventCallback<GameResult> OnResult { get; set; }
 

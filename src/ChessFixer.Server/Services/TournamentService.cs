@@ -584,11 +584,24 @@ public class TournamentService(
                 return;
             }
 
-            // Only the most recent started round can be (corrected) entered.
             var lastStarted = StartedRounds(tournament).LastOrDefault();
-            if (lastStarted is null || game.RoundId != lastStarted.Id) throw new ApiException(ApiErrorCode.ResultNotEditable);
+            var round = tournament.Rounds.Single(r => r.Id == game.RoundId);
+            if (lastStarted is null || round.StartedAt is null) throw new ApiException(ApiErrorCode.ResultNotEditable);
             if (game.BlackId is null) throw new ApiException(ApiErrorCode.ResultNotEditable);
             if (!IsGameResult(result) && result != GameResult.NotPlayed) throw new ApiException(ApiErrorCode.InvalidResult);
+
+            // A result of an earlier round can be corrected, but not cleared: that round is over.
+            if (round != lastStarted)
+            {
+                if (result == GameResult.NotPlayed || game.Result == GameResult.NotPlayed)
+                    throw new ApiException(ApiErrorCode.ResultNotEditable);
+                if (game.Result == result) return;
+                if (game.IsRated) await RevertRatingsAsync(tournament, game, game.Result, RatingChangeReason.GameReverted);
+                game.Result = result;
+                // The standings changed, so the pairing of the next round may change too.
+                if (StateOf(tournament) == TournamentState.WaitingForNextRound) await RefreshPendingRoundAsync(tournament);
+                return;
+            }
 
             // A game in the queue has not started yet: it has no result.
             if (game.Board is null) throw new ApiException(ApiErrorCode.ResultNotEditable);
@@ -784,6 +797,31 @@ public class TournamentService(
             tournament.ClosedAt = time.GetUtcNow().UtcDateTime;
             if (tournament.IsRated) await ApplyRatingsAsync(tournament);
         });
+
+    /// <summary>
+    /// Aborts a tournament that is not closed: the tournament is deleted with all its rounds, games (with their moves,
+    /// analyses and scoresheets) and players. Rating changes of games rated right after their result (older versions)
+    /// are taken back first. A closed tournament cannot be deleted: its ratings have been processed.
+    /// </summary>
+    public async Task DeleteAsync(int id)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var tournament = await LoadAsync(id);
+        if (StateOf(tournament) == TournamentState.Closed) throw new ApiException(ApiErrorCode.TournamentClosed);
+
+        var games = tournament.Rounds.SelectMany(r => r.Games).ToList();
+        foreach (var game in games.Where(g => g.IsRated))
+            await RevertRatingsAsync(tournament, game, game.Result, RatingChangeReason.GameReverted);
+
+        db.Games.RemoveRange(games);
+        db.Rounds.RemoveRange(tournament.Rounds);
+        db.TournamentPlayers.RemoveRange(tournament.Players);
+        db.Tournaments.Remove(tournament);
+
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        await NotifyAsync(id);
+    }
 
     /// <summary>
     /// (Re)writes the report of a closed tournament in the background, with the noteworthy events and the

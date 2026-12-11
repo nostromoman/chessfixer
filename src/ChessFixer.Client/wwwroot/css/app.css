@@ -2277,3 +2277,13 @@ button.schedule-slot {
     margin: 8px auto 12px;
     border-radius: 8px;
 }
+
+/* The changes per version on the About tab (AboutTab). */
+.about-changes {
+    padding-left: 1.5em;
+    margin: 4px 0 0;
+}
+
+.about-changes li {
+    margin-bottom: 4px;
+}

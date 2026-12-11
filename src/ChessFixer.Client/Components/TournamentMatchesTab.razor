@@ -1,8 +1,8 @@
 @inject IStringLocalizer<Strings> L
 
 @* The games per round, with a row of tabs: one tab per started round, the newest on the right. Starting a round
-   adds its tab and opens it. Results can only be entered (and corrected) in the most recent round; the other
-   rounds show their results. Before round 1 the pairing of round 1 is shown (without tabs). Once every result of the
+   adds its tab and opens it. Results are entered in the most recent round; the results of the earlier rounds can
+   still be corrected (not cleared) until the tournament is closed. Before round 1 the pairing of round 1 is shown (without tabs). Once every result of the
    latest round is in, the provisional pairing of the next round gets its own tab on the right. The rightmost tab is
    opened whenever a tab is added or removed, and when the Rounds tab is opened;
    it can still change (players, boards, corrected results) until the leader starts that round.
@@ -212,11 +212,12 @@ else if (Tournament.State == TournamentState.New)
         @Byes(round, isStarted: true)
     };
 
-    /// <summary>An earlier round (or any round of a closed tournament): its results, read-only.</summary>
+    /// <summary>An earlier round (or any round of a closed tournament): its results, which can be corrected (not
+    /// cleared) until the tournament is closed.</summary>
     private RenderFragment PlayedRoundContent(RoundDto round) => __builder =>
     {
         <MudText Typo="Typo.h6" Class="mb-3">@L["ResultsRound", round.Number]</MudText>
-        @Cards(Finished(round), isStarted: true, editable: false)
+        @Cards(Finished(round), isStarted: true, editable: Tournament.State != TournamentState.Closed, canClear: false)
         @Byes(round, isStarted: true)
     };
 
@@ -293,11 +294,12 @@ else if (Tournament.State == TournamentState.New)
         </div>
     };
 
-    private RenderFragment Cards(IEnumerable<GameDto> games, bool isStarted, bool editable, bool queued = false) =>
+    private RenderFragment Cards(IEnumerable<GameDto> games, bool isStarted, bool editable, bool queued = false,
+        bool canClear = true) =>
         @<div class="game-cards">
             @foreach (var (game, index) in games.Select((g, i) => (g, i)))
             {
-                <GameCard @key="game.Id" Game="game" IsStarted="isStarted" Editable="editable" Disabled="Disabled"
+                <GameCard @key="game.Id" Game="game" IsStarted="isStarted" Editable="editable" CanClear="canClear" Disabled="Disabled"
                           QueuePosition="@(queued ? index + 1 : null)" Players="Players"
                           Leaving="_leaving.Contains(game.Id)" Entering="_entering.Contains(game.Id)"
                           OnResult="result => SetResultAsync(game, result)" OnPgn="() => OnPgn.InvokeAsync(game)" />

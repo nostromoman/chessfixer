@@ -11,7 +11,6 @@
     <MudText Typo="Typo.h4">@L["RatingList"]</MudText>
     <MudSpacer />
     <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Info" OnClick="ShowInfoAsync">@L["RatingInfo"]</MudButton>
-    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.History" Href="rating-log">@L["RatingLog"]</MudButton>
 </div>
 
 <MudPaper Class="pa-2 pa-sm-4" Elevation="1">
@@ -28,7 +27,7 @@
     else
     {
         <MudTable T="RatingListEntryDto" Items="_entries" Dense="true" Hover="true" Striped="true" Elevation="0" Breakpoint="Breakpoint.None">
-            @* Also a table on a phone (no stacked cards): photo, trend and games are left out there. *@
+            @* Also a table on a phone (no stacked cards): photo and trend are left out there. *@
             <HeaderContent>
                 <MudTh Style="width: 3em; text-align: right">#</MudTh>
                 <MudTh Class="hide-xs" Style="width: 3em"></MudTh>
@@ -40,9 +39,6 @@
                     <MudTableSortLabel T="RatingListEntryDto" SortBy="e => e.Change30Days">@L["RatingChange30Days"]</MudTableSortLabel>
                 </MudTh>
                 <MudTh Class="hide-xs">@L["RatingTrend"]</MudTh>
-                <MudTh Class="hide-xs" Style="text-align: right">
-                    <MudTableSortLabel T="RatingListEntryDto" SortBy="e => e.RatedGames">@L["RatingGames"]</MudTableSortLabel>
-                </MudTh>
             </HeaderContent>
             <RowTemplate>
                 <MudTd Style="text-align: right" Class="mud-text-secondary">@(_ranks.GetValueOrDefault(context.PlayerId))</MudTd>
@@ -58,7 +54,6 @@
                     </span>
                 </MudTd>
                 <MudTd DataLabel="@L["RatingTrend"]" Class="hide-xs"><RatingSparkline Values="context.Trend" /></MudTd>
-                <MudTd DataLabel="@L["RatingGames"]" Class="hide-xs" Style="text-align: right">@context.RatedGames</MudTd>
             </RowTemplate>
         </MudTable>
     }

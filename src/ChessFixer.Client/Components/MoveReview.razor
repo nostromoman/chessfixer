@@ -9,7 +9,8 @@
    next to each other per move number as on a scoresheet. Every move is replayed on the board: a move that is not
    possible is red. A move is typed (e4, Pf3 or Nf3) or played on the board by dragging or clicking the piece. Moves
    read by Claude are checked off against the photo (a move Claude was sure of is checked already); moves played on the
-   board or pasted as PGN have nothing to check off. Used by the 'Analyse aanmaken' page and by the phone page of the
+   board or pasted as PGN have nothing to check off. With AppendOnly (replaying a game on the board) only the last move
+   can change: to change an earlier move, the moves after it are removed first (one by one, from the end). Used by the 'Analyse aanmaken' page and by the phone page of the
    QR code; the parent saves (OnChange) and decides when the moves are done (CanSave). *@
 <div class="review-layout @(PhotoUrl is null ? "no-photo" : "")">
     @if (PhotoUrl is not null)
@@ -68,6 +69,15 @@
                 </tbody>
             </table>
         </div>
+        @if (AppendOnly)
+        {
+            <div class="d-flex flex-wrap gap-1">
+                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Backspace" Color="Color.Error"
+                           OnClick="DeleteLast" Disabled="@(LastFilled < 0)">@L["WizardDeleteLastMove"]</MudButton>
+            </div>
+        }
+        else
+        {
         <div class="d-flex flex-wrap gap-1">
             <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" OnClick="AddAtEnd">
                 @L["WizardAddMove"]
@@ -77,6 +87,7 @@
             <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Delete" Color="Color.Error"
                        OnClick="DeleteSelected" Disabled="@(_rows.Count == 0)">@L["WizardDeleteMove"]</MudButton>
         </div>
+        }
     </div>
 </div>
 
@@ -89,6 +100,12 @@
 
     /// <summary>Something changed: the parent saves <see cref="Current"/> (and re-renders its buttons).</summary>
     [Parameter] public EventCallback OnChange { get; set; }
+
+    /// <summary>
+    /// Replaying a game on the board: moves are only added at the end. Only the last move can be changed; an earlier
+    /// move can only be changed after the moves after it are removed, so no impossible moves arise further on.
+    /// </summary>
+    [Parameter] public bool AppendOnly { get; set; }
 
     private sealed class Row
     {
@@ -217,6 +234,12 @@
     private int UncheckedCount =>
         Manual ? 0 : _rows.Where((r, i) => !r.Checked && _checks[i].Status != MoveStatus.Empty).Count();
 
+    /// <summary>The index of the last move that is filled in; -1 when there are none.</summary>
+    private int LastFilled => _rows.FindLastIndex(r => r.Text.Length > 0);
+
+    /// <summary>A move can be changed: always, or with <see cref="AppendOnly"/> only the last move and the empty one after it.</summary>
+    private bool CanEdit(int index) => !AppendOnly || index >= LastFilled;
+
     private static string MoveLabel(int index) => index % 2 == 0 ? $"{index / 2 + 1}." : $"{index / 2 + 1}...";
 
     // ----- The board -----
@@ -284,7 +307,11 @@
                 <MudSwitch T="bool" @bind-Value="_showAfter" Size="Size.Small" Color="Color.Primary"
                            Disabled="@(check.After is null)" Label="@L["WizardShowAfter"]" />
             </div>
-            @if (!showAfter)
+            @if (!CanEdit(_selected))
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">@L["WizardOnlyLastMove"]</MudText>
+            }
+            else if (!showAfter)
             {
                 <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">@L[Manual ? "WizardBoardHelpManual" : "WizardBoardHelp"]</MudText>
             }
@@ -330,7 +357,7 @@
                        @onchange="e => SetChecked(index, e.Value is true)" />
             }
             <input class="review-move-input" value="@row.Text" maxlength="20" spellcheck="false" autocomplete="off" autocapitalize="off"
-                   aria-label="@($"{MoveLabel(index)} {L["WizardMove"]}")" title="@title"
+                   aria-label="@($"{MoveLabel(index)} {L["WizardMove"]}")" title="@title" readonly="@(!CanEdit(index))"
                    @onfocus="() => Select(index)"
                    @oninput="e => TextChanged(index, e.Value?.ToString())"
                    @onblur="() => Normalize(index)"
@@ -408,6 +435,7 @@
     /// <summary>Typed by the user: that is a checked move (the board says whether it is legal).</summary>
     private void TextChanged(int index, string? text)
     {
+        if (!CanEdit(index)) return;
         _rows[index].Text = (text ?? "").Trim();
         _rows[index].Checked = true;
         Validate();
@@ -426,6 +454,7 @@
 
     private void UseText(int index, string text)
     {
+        if (!CanEdit(index)) return;
         _rows[index].Text = text;
         _rows[index].Checked = true;
         Validate();
@@ -491,6 +520,18 @@
         Changed();
     }
 
+    /// <summary>AppendOnly: removes the last move; the empty move after it is selected to play it again.</summary>
+    private void DeleteLast()
+    {
+        var last = LastFilled;
+        if (last < 0) return;
+        _rows.RemoveRange(last, _rows.Count - last);
+        _rows.Add(EmptyRow());
+        _selected = _rows.Count - 1;
+        Validate();
+        Changed();
+    }
+
     // ----- A move on the board: drag the piece, or click the piece and then the square it goes to -----
 
     private IReadOnlyCollection<int>? Targets =>
@@ -500,6 +541,7 @@
 
     private void SquareClicked(int square)
     {
+        if (!CanEdit(_selected)) return;
         if (_checks[_selected].Before is not { } position || _promotion is not null) return;
         if (_fromSquare is { } from && TryPlay(position, from, square)) return;
         _fromSquare = position.LegalMoves().Any(m => m.From == square) && square != _fromSquare ? square : null;
@@ -507,12 +549,13 @@
 
     private void PieceDragStarted(int square)
     {
+        if (!CanEdit(_selected)) return;
         if (_checks[_selected].Before is { } position && position.LegalMoves().Any(m => m.From == square)) _fromSquare = square;
     }
 
     private void PieceDropped(ChessBoard.PieceDrop drop)
     {
-        if (_checks[_selected].Before is { } position && TryPlay(position, drop.From, drop.To)) return;
+        if (CanEdit(_selected) && _checks[_selected].Before is { } position && TryPlay(position, drop.From, drop.To)) return;
         _fromSquare = null; // not a legal move: the piece goes back
     }
 

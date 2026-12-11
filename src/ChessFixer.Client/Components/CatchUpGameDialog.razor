@@ -44,8 +44,7 @@
 @code {
     private static readonly GameResult[] Results =
     [
-        GameResult.WhiteWins, GameResult.Draw, GameResult.BlackWins,
-        GameResult.WhiteWinsByForfeit, GameResult.BlackWinsByForfeit
+        GameResult.WhiteWins, GameResult.Draw, GameResult.BlackWins
     ];
 
     [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
@@ -73,8 +72,8 @@
 
     private string Outcome(GameResult result) => result switch
     {
-        GameResult.WhiteWins or GameResult.WhiteWinsByForfeit => L["CatchUpWins", _white.Name],
-        GameResult.BlackWins or GameResult.BlackWinsByForfeit => L["CatchUpWins", _black.Name],
+        GameResult.WhiteWins => L["CatchUpWins", _white.Name],
+        GameResult.BlackWins => L["CatchUpWins", _black.Name],
         _ => L["CatchUpDraw"]
     };
 

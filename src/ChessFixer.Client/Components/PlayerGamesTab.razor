@@ -122,10 +122,11 @@ else
         if (CanOpen(game)) Navigation.NavigateTo($"games/{game.GameId}");
     }
 
-    /// <summary>Creates the analysis, or changes the moves, on the digital board (a page of its own).</summary>
+    /// <summary>Creates the analysis, or changes the moves, on the digital board (a page of its own). Its back button
+    /// returns to this page with the drawer open on this player's games.</summary>
     private void EditMoves(PlayerAnalysedGameDto game) =>
-        Navigation.NavigateTo(CreateAnalysis.Url(game.TournamentId, game.GameId, Navigation.ToBaseRelativePath(Navigation.Uri),
-            edit: game.HasPgn));
+        Navigation.NavigateTo(CreateAnalysis.Url(game.TournamentId, game.GameId,
+            PlayerEditDrawer.ReturnUrl(Navigation, PlayerId, PlayerEditDrawer.GamesTab), edit: game.HasPgn));
 
     /// <summary>The player's own accuracy and blunders; the state while Stockfish is busy.</summary>
     private RenderFragment AnalysisCell(PlayerAnalysedGameDto game) => __builder =>

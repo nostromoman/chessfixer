@@ -3,11 +3,14 @@
 @inject IDialogService Dialogs
 @inject DeviceInfo Device
 @inject IStringLocalizer<Strings> L
+@inject NavigationManager Navigation
 
 @* Drawer from the right to create or edit a player of the central list. Open it with OpenNew or OpenEdit.
    The header shows the player's name. Clicking next to the drawer, Escape or the close button closes it; with unsaved
    changes it first asks whether to save them, throw them away or keep editing. The overlay is our own (not the
-   drawer's), because the drawer's overlay closes it without asking. *@
+   drawer's), because the drawer's overlay closes it without asking.
+   A page address with ?speler=<id>&spelertab=<tab> opens the drawer on that player right away: used to come back to the
+   drawer after leaving the page from it (e.g. the back button of 'Analyse aanmaken', see ReturnUrl). *@
 <MudOverlay Visible="_open" DarkBackground="true" Class="mud-overlay-drawer" OnClick="RequestCloseAsync" />
 <MudDrawer @bind-Open="_open" Anchor="Anchor.End" Variant="DrawerVariant.Temporary" Overlay="false"
            Elevation="2" Width="50vw" Class="side-drawer">
@@ -179,6 +182,41 @@
 
     /// <summary>Index of the rating tab, for <see cref="OpenEdit"/>.</summary>
     public const int RatingTab = 2;
+
+    /// <summary>Index of the games tab.</summary>
+    public const int GamesTab = 3;
+
+    private const string PlayerQuery = "speler", TabQuery = "spelertab";
+
+    [SupplyParameterFromQuery(Name = PlayerQuery)] public int? OpenPlayerId { get; set; }
+    [SupplyParameterFromQuery(Name = TabQuery)] public int? OpenTab { get; set; }
+
+    /// <summary>
+    /// The address of the current page with the drawer open on this player and tab: to come back to after leaving the
+    /// page from the drawer.
+    /// </summary>
+    public static string ReturnUrl(NavigationManager navigation, int playerId, int tab) =>
+        navigation.ToBaseRelativePath(navigation.GetUriWithQueryParameters(
+            new Dictionary<string, object?> { [PlayerQuery] = playerId, [TabQuery] = tab }));
+
+    /// <summary>Back on the page with ?speler=..: open the drawer on that player and remove it from the address.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || OpenPlayerId is not { } playerId) return;
+        var tab = OpenTab ?? 0;
+
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(
+            new Dictionary<string, object?> { [PlayerQuery] = null, [TabQuery] = null }), replace: true);
+        try
+        {
+            var player = (await Api.GetPlayersAsync(includeDeleted: true)).FirstOrDefault(p => p.Id == playerId);
+            if (player is not null) OpenEdit(player, Math.Clamp(tab, 0, GamesTab));
+        }
+        catch (Exception)
+        {
+            // Only a convenience: the page itself works without the drawer.
+        }
+    }
 
     private int _tab;
 

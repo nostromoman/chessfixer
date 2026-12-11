@@ -375,7 +375,7 @@ public class TournamentFlowTests : ApiTestBase
     }
 
     [Fact]
-    public async Task ResultOfAnOlderRound_CannotBeChanged()
+    public async Task ResultOfAnOlderRound_CanBeCorrectedButNotCleared_UntilClosed()
     {
         var id = await CreateTournamentAsync();
         await AddNewPlayersAsync(id, 4);
@@ -383,11 +383,43 @@ public class TournamentFlowTests : ApiTestBase
         await FinishActiveRoundAsync(id);
         await StartRoundAsync(id);
         var round1Game = (await GetRoundsAsync(id))[0].Games[0];
+        var corrected = round1Game.Result == GameResult.Draw ? GameResult.BlackWins : GameResult.Draw;
 
-        var response = await Client.PutAsJsonAsync($"api/tournaments/{id}/games/{round1Game.Id}/result",
-            new SetResultRequest(GameResult.Draw));
+        // Corrected during round 2.
+        await PutAsync<TournamentDto>($"api/tournaments/{id}/games/{round1Game.Id}/result", new SetResultRequest(corrected));
+        Assert.Equal(corrected, (await GetRoundsAsync(id))[0].Games[0].Result);
 
-        await AssertErrorAsync(response, HttpStatusCode.Conflict, ApiErrorCode.ResultNotEditable);
+        // Clearing would reopen a round that is over.
+        await AssertErrorAsync(
+            await Client.PutAsJsonAsync($"api/tournaments/{id}/games/{round1Game.Id}/result", new SetResultRequest(GameResult.NotPlayed)),
+            HttpStatusCode.Conflict, ApiErrorCode.ResultNotEditable);
+
+        // After closing nothing changes any more.
+        await FinishActiveRoundAsync(id);
+        await PostAsync<TournamentDto>($"api/tournaments/{id}/close", null);
+        await AssertErrorAsync(
+            await Client.PutAsJsonAsync($"api/tournaments/{id}/games/{round1Game.Id}/result", new SetResultRequest(GameResult.WhiteWins)),
+            HttpStatusCode.Conflict, ApiErrorCode.TournamentClosed);
+    }
+
+    [Fact]
+    public async Task Abort_DeletesTheTournamentWithItsGames_NotWhenClosed()
+    {
+        var id = await CreateTournamentAsync();
+        await AddNewPlayersAsync(id, 4);
+        await StartRoundAsync(id);
+        await FinishActiveRoundAsync(id);
+        await StartRoundAsync(id); // also during a round
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync($"api/tournaments/{id}")).StatusCode);
+        await AssertErrorAsync(await Client.GetAsync($"api/tournaments/{id}"), HttpStatusCode.NotFound, ApiErrorCode.TournamentNotFound);
+
+        var closed = await CreateTournamentAsync();
+        await AddNewPlayersAsync(closed, 2);
+        await StartRoundAsync(closed);
+        await FinishActiveRoundAsync(closed);
+        await PostAsync<TournamentDto>($"api/tournaments/{closed}/close", null);
+        await AssertErrorAsync(await Client.DeleteAsync($"api/tournaments/{closed}"), HttpStatusCode.Conflict, ApiErrorCode.TournamentClosed);
     }
 
     [Fact]

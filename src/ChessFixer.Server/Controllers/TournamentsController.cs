@@ -37,6 +37,14 @@ public class TournamentsController(TournamentService service) : ControllerBase
     [HttpPost("{id:int}/rounds/cancel")]
     public Task<TournamentDto> CancelRound(int id) => service.CancelRoundAsync(id);
 
+    /// <summary>Aborts a tournament that is not closed: it is deleted with all its rounds and games.</summary>
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        await service.DeleteAsync(id);
+        return NoContent();
+    }
+
     [HttpPost("{id:int}/close")]
     public Task<TournamentDto> Close(int id) => service.CloseAsync(id);
 

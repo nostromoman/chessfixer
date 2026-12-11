@@ -1,0 +1,25 @@
+@using System.Globalization
+@inject IStringLocalizer<Strings> L
+
+@* The 'Over' tab of the configuration: what ChessFixer is, its version and the changes per version (AppVersion). *@
+<div style="max-width: 50em">
+    <MudText Typo="Typo.h6" Class="mb-2">@L["AppTitle"]</MudText>
+    <MudText Typo="Typo.body1" Class="mb-4">@L["AboutText"]</MudText>
+
+    <MudText Typo="Typo.body1" Class="mb-6">@L["AboutVersion"] <b>@AppVersion.Current</b></MudText>
+
+    <MudText Typo="Typo.h6" Class="mb-2">@L["AboutChangeLog"]</MudText>
+    @foreach (var release in AppVersion.Changes)
+    {
+        <MudText Typo="Typo.subtitle1" Class="mt-3">
+            <b>@L["AboutVersion"] @release.Version</b>
+            <span class="mud-text-secondary">– @release.Date.ToString("d MMMM yyyy", CultureInfo.CurrentCulture)</span>
+        </MudText>
+        <ul class="about-changes">
+            @foreach (var change in release.Changes)
+            {
+                <li><MudText Typo="Typo.body2">@change</MudText></li>
+            }
+        </ul>
+    }
+</div>

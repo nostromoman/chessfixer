@@ -45,6 +45,12 @@ public class TournamentApi(HttpClient http, ServerAuthenticationStateProvider au
     public Task<TournamentDto> CancelRoundAsync(int id) =>
         SendAsync<TournamentDto>(HttpMethod.Post, $"api/tournaments/{id}/rounds/cancel");
 
+    /// <summary>Aborts a tournament that is not closed: it is deleted with all its rounds and games.</summary>
+    public async Task DeleteTournamentAsync(int id)
+    {
+        using var _ = await SendCoreAsync(HttpMethod.Delete, $"api/tournaments/{id}");
+    }
+
     public Task<TournamentDto> CloseAsync(int id) =>
         SendAsync<TournamentDto>(HttpMethod.Post, $"api/tournaments/{id}/close");
 
