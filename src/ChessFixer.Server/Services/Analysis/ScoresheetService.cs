@@ -70,7 +70,8 @@ public class ScoresheetService(
         await db.SaveChangesAsync();
     }
 
-    private static string ValidImageType(byte[] image, string? contentType)
+    /// <summary>The media type of a valid photo (JPEG, PNG, GIF or WebP, max 5 MB); otherwise InvalidScoresheetImage.</summary>
+    public static string ValidImageType(byte[] image, string? contentType)
     {
         var mediaType = contentType?.Split(';')[0].Trim().ToLowerInvariant();
         if (mediaType is null || !MediaTypes.Contains(mediaType) || image.Length == 0 || image.Length > MaxImageBytes)

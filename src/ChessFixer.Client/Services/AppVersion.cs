@@ -7,13 +7,21 @@ namespace ChessFixer.Client.Services;
 /// </summary>
 public static class AppVersion
 {
-    public const string Current = "0.8";
+    public const string Current = "0.9";
 
     public sealed record Release(string Version, DateOnly Date, IReadOnlyList<string> Changes);
 
     /// <summary>Newest first.</summary>
     public static readonly IReadOnlyList<Release> Changes =
     [
+        new("0.9", new DateOnly(2026, 12, 11),
+        [
+            "Partijkaart: het knopje 'Analyse aanmaken' is een menu (…) geworden met 'Analyse aanmaken', 'Foto toevoegen' en 'Opmerking toevoegen'.",
+            "Bij elke partij kunnen foto's worden bewaard (bijvoorbeeld voor een verslag op de website) en opmerkingen over gebeurtenissen tijdens de partij of eromheen. De kaart toont hoeveel er zijn.",
+            "Op de partijkaart van een lopende of gespeelde ronde staat een QR-code. Met je telefoon gescand kun je zonder in te loggen de analyse, foto's en opmerkingen toevoegen. Verwijderen kan alleen op de computer.",
+            "Naspelen op het digitale bord: de knop om de laatste zet te verwijderen staat nu direct naast die zet.",
+            "Ratinglogboek: de kolom 'Door' is weg."
+        ]),
         new("0.8", new DateOnly(2026, 12, 11),
         [
             "Een toernooi kan worden afgebroken: het wordt verwijderd met alle rondes en gespeelde partijen (bevestigen door 'ja ik weet het zeker' te typen).",

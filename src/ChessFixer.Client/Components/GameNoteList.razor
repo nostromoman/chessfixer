@@ -1,0 +1,42 @@
+@inject IStringLocalizer<Strings> L
+
+@* The notes about a game, newest first. On the computer a note can be removed (OnDelete); on the phone page not. *@
+@if (Notes.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@L["GameNotesEmpty"]</MudText>
+}
+else
+{
+    <div class="game-notes">
+        @foreach (var note in Notes.OrderByDescending(n => n.Id))
+        {
+            <div class="game-note">
+                <div class="game-note-text">@note.Text</div>
+                <div class="game-note-meta">
+                    <span>
+                        @note.CreatedAt.ToLocalTime().ToString("d MMM HH:mm")
+                        @if (note.Author is { } author)
+                        {
+                            <text> · @author</text>
+                        }
+                        @if (note.ViaPhone)
+                        {
+                            <text> · @L["GameViaPhone"]</text>
+                        }
+                    </span>
+                    @if (OnDelete.HasDelegate)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" Class="pa-1"
+                                       aria-label="@L["GameNoteDelete"]" Disabled="Disabled" OnClick="() => OnDelete.InvokeAsync(note)" />
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<GameNoteDto> Notes { get; set; } = [];
+    [Parameter] public EventCallback<GameNoteDto> OnDelete { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+}

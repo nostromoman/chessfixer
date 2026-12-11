@@ -93,10 +93,19 @@
                        Href="@($"games/{_info?.GameId}")">@L["PhoneOpenAnalysis"]</MudButton>
             break;
     }
+    @if (GameToken is { Length: > 0 } && _stage != Stage.Board)
+    {
+        @* Came from the page of the game card's QR code: back there (photos, notes). *@
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" FullWidth="true" Class="mt-3"
+                   Href="@($"partij/{Uri.EscapeDataString(GameToken)}")">@L["PhoneBackToGame"]</MudButton>
+    }
 </MudPaper>
 
 @code {
     [Parameter] public string Token { get; set; } = "";
+
+    /// <summary>Opened from the page of a game card's QR code (partij/{token}): the way back.</summary>
+    [SupplyParameterFromQuery(Name = "partij")] public string? GameToken { get; set; }
 
     /// <summary>Scaled down on the phone before sending: plenty to read handwriting.</summary>
     private const int MaxPhotoPixels = 2000;

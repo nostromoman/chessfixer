@@ -91,6 +91,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<TournamentService>();
+builder.Services.AddScoped<ChessFixer.Server.Services.Games.GameMediaService>();
 
 // AI-written tournament reports. Register one IAiTextGenerator per provider (Ollama now; e.g. Claude later).
 builder.Services.AddScoped<AiSettingsService>();

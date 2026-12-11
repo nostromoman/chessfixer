@@ -31,7 +31,6 @@
             <MudTh Style="text-align: right">@L["RatingAfter"]</MudTh>
             <MudTh Class="hide-xs">@L["RatingLogReason"]</MudTh>
             <MudTh Class="hide-xs">@L["RatingLogDetails"]</MudTh>
-            <MudTh Class="hide-xs">@L["RatingLogChangedBy"]</MudTh>
         </HeaderContent>
         <RowTemplate>
             <MudTd DataLabel="@L["RatingLogWhen"]" Style="white-space: nowrap">
@@ -79,7 +78,6 @@
                 }
                 </div>
             </MudTd>
-            <MudTd DataLabel="@L["RatingLogChangedBy"]" Class="hide-xs">@context.ChangedBy</MudTd>
         </RowTemplate>
         <NoRecordsContent>
             <MudText Typo="Typo.body2">@L["RatingLogEmpty"]</MudText>

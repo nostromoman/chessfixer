@@ -28,7 +28,9 @@ public class ChangeCapture(IHttpContextAccessor http) : SaveChangesInterceptor
         (nameof(AppUser), nameof(AppUser.SecurityStamp)),
         (nameof(AppSettings), nameof(AppSettings.ClaudeApiKey)),
         (nameof(PlayerPhoto), nameof(PlayerPhoto.Data)),
-        (nameof(GameScoresheet), nameof(GameScoresheet.Data))
+        (nameof(GameScoresheet), nameof(GameScoresheet.Data)),
+        (nameof(GamePhoto), nameof(GamePhoto.Data)),
+        (nameof(GamePhoto), nameof(GamePhoto.Thumbnail))
     ];
 
     /// <summary>Bookkeeping that is not interesting in the log.</summary>

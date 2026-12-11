@@ -1,0 +1,23 @@
+@inject IStringLocalizer<Strings> L
+
+@* The QR code of a game card, large: scanned with a phone it opens the page of the game (partij/{token}), where the
+   analysis, photos and notes can be added without logging in. *@
+<MudDialog>
+    <DialogContent>
+        <div class="wizard-qr">
+            <MudText Typo="Typo.body2">@L["GameQrHelp"]</MudText>
+            <div class="wizard-qr-code game-qr-large">@((MarkupString)QrCode.Svg(Link))</div>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="word-break: break-all">@Link</MudText>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Close()">@L["Close"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    /// <summary>The full URL of the phone page.</summary>
+    [Parameter, EditorRequired] public string Link { get; set; } = "";
+}

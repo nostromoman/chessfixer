@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using ChessFixer.Core.Rating;
 using ChessFixer.Shared.Enums;
 
@@ -224,6 +225,22 @@ public class Game
     /// <summary>Photos of the handwritten scoresheet, kept for the records.</summary>
     public List<GameScoresheet> Scoresheets { get; set; } = [];
 
+    /// <summary>
+    /// The key in the QR code on the game card: with it a phone can add the analysis, photos and notes of this game
+    /// without logging in (see GameMediaService). Random, made when the game is created.
+    /// </summary>
+    public string PhoneToken { get; set; } = NewPhoneToken();
+
+    /// <summary>Photos taken at the game (the players, the board, the room), e.g. for a report on the website.</summary>
+    public List<GamePhoto> Photos { get; set; } = [];
+
+    /// <summary>Notes about what happened during the game, or anything around it worth keeping.</summary>
+    public List<GameNote> Notes { get; set; } = [];
+
+    /// <summary>128 random bits, URL-safe (22 characters: keeps the QR code small).</summary>
+    public static string NewPhoneToken() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
     // ----- Rating: filled in when a rated tournament is closed, for the games that count for the rating -----
 
     /// <summary>The ratings the game was calculated with: the ratings of the players before the tournament.
@@ -317,6 +334,49 @@ public class GameScoresheet
     /// <summary>The wizard for this photo is in progress: it is offered to continue until the moves are saved or the
     /// user starts over. At most one photo of a game has an open wizard.</summary>
     public bool ReviewOpen { get; set; }
+}
+
+/// <summary>
+/// A photo taken at a game (not the scoresheet: those are <see cref="GameScoresheet"/>), added on the computer or with
+/// a phone via the QR code on the game card. The browser scales it down first (about 2000 px, JPEG) and also sends a
+/// small version for the overviews.
+/// </summary>
+public class GamePhoto
+{
+    public int Id { get; set; }
+    public int GameId { get; set; }
+    public Game Game { get; set; } = null!;
+
+    public required byte[] Data { get; set; }
+    public required string ContentType { get; set; }
+
+    /// <summary>The small version (JPEG, about 400 px) for the overviews.</summary>
+    public required byte[] Thumbnail { get; set; }
+
+    public DateTime UploadedAt { get; set; }
+
+    /// <summary>Who added it: the display name of the user, or the name typed on the phone (may be empty).</summary>
+    public string? UploadedBy { get; set; }
+
+    /// <summary>Added with a phone via the QR code on the game card (no login).</summary>
+    public bool ViaPhone { get; set; }
+}
+
+/// <summary>A note about a game: something that happened during the game, or anything around it worth keeping.</summary>
+public class GameNote
+{
+    public int Id { get; set; }
+    public int GameId { get; set; }
+    public Game Game { get; set; } = null!;
+
+    public required string Text { get; set; }
+    public DateTime CreatedAt { get; set; }
+
+    /// <summary>Who wrote it: the display name of the user, or the name typed on the phone (may be empty).</summary>
+    public string? Author { get; set; }
+
+    /// <summary>Added with a phone via the QR code on the game card (no login).</summary>
+    public bool ViaPhone { get; set; }
 }
 
 /// <summary>

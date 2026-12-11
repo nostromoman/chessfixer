@@ -1,0 +1,162 @@
+@inject TournamentApi Api
+@inject IStringLocalizer<Strings> L
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+
+@* The photos taken at a game and the notes about it, on the computer (the game card's menu). The same can be added
+   with a phone via the QR code on the card; removing is only possible here. *@
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@L["GameMediaHelp"]</MudText>
+        @* The file input stays on the page while the photos are read from it. *@
+        <InputFile id="@_inputId" OnChange="PhotosChosenAsync" accept="image/*" multiple hidden disabled="@_busy" />
+        <MudTabs @bind-ActivePanelIndex="Tab" Elevation="0" Rounded="true" TabPanelsClass="pt-4">
+            <MudTabPanel Text="@($"{L["GamePhotos"]} ({_media?.Photos.Count ?? 0})")" Icon="@Icons.Material.Filled.PhotoCamera">
+                <MudButton HtmlTag="label" for="@_inputId" Variant="Variant.Filled" Color="Color.Primary" Class="mb-3"
+                           StartIcon="@Icons.Material.Filled.AddAPhoto" Disabled="_busy">@L["GameAddPhoto"]</MudButton>
+                @if (_uploading)
+                {
+                    <MudText Typo="Typo.body2" Class="mb-1">@L["GamePhotoUploading"]</MudText>
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-3" />
+                }
+                @if (_media is null)
+                {
+                    <MudProgressLinear Indeterminate="true" />
+                }
+                else
+                {
+                    <GamePhotoGrid Photos="_media.Photos" UrlOf="@((p, thumbnail) => TournamentApi.GamePhotoUrl(GameId, p.Id, thumbnail))"
+                                   OnDelete="DeletePhotoAsync" Disabled="_busy" />
+                }
+            </MudTabPanel>
+            <MudTabPanel Text="@($"{L["GameNotes"]} ({_media?.Notes.Count ?? 0})")" Icon="@Icons.Material.Filled.Comment">
+                <MudTextField T="string" @bind-Value="_note" Label="@L["GameNoteLabel"]" Placeholder="@L["GameNotePlaceholder"]"
+                              Variant="Variant.Outlined" Lines="3" Sizing="InputSizing.Auto" MaxLength="GameNoteRules.MaxLength"
+                              Immediate="true" AutoFocus="@(Tab == NotesTab)" Disabled="_busy" />
+                <div class="d-flex justify-end mt-2 mb-4">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                               Disabled="@(_busy || string.IsNullOrWhiteSpace(_note))" OnClick="SaveNoteAsync">@L["GameNoteSave"]</MudButton>
+                </div>
+                @if (_media is not null)
+                {
+                    <GameNoteList Notes="_media.Notes" OnDelete="DeleteNoteAsync" Disabled="_busy" />
+                }
+            </MudTabPanel>
+        </MudTabs>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Close()">@L["Close"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    public const int PhotosTab = 0;
+    public const int NotesTab = 1;
+
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public int GameId { get; set; }
+
+    /// <summary>The tab to open with: <see cref="PhotosTab"/> or <see cref="NotesTab"/>.</summary>
+    [Parameter] public int Tab { get; set; }
+
+    private readonly string _inputId = $"game-photos-{Guid.NewGuid():N}";
+    private GameMediaDto? _media;
+    private string? _note;
+    private bool _busy;
+    private bool _uploading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _media = await Api.GetGameMediaAsync(GameId);
+        }
+        catch (Exception e) when (e is ApiClientException or HttpRequestException)
+        {
+            ShowError(e);
+            _media = new GameMediaDto([], []);
+        }
+    }
+
+    private async Task PhotosChosenAsync(InputFileChangeEventArgs e)
+    {
+        _busy = _uploading = true;
+        var added = 0;
+        try
+        {
+            foreach (var file in e.GetMultipleFiles(20))
+            {
+                var photo = await Api.AddGamePhotoAsync(GameId, await PreparedPhoto.FromAsync(file));
+                _media?.Photos.Add(photo);
+                added++;
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException)
+        {
+            Snackbar.Add(L["Error_InvalidScoresheetImage"], Severity.Error);
+        }
+        catch (Exception ex) when (ex is ApiClientException or HttpRequestException)
+        {
+            ShowError(ex);
+        }
+        finally
+        {
+            _busy = _uploading = false;
+        }
+        if (added > 0) Snackbar.Add(L["GamePhotosAdded", added], Severity.Success);
+    }
+
+    private async Task DeletePhotoAsync(GamePhotoDto photo)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync(L["GamePhotoDelete"], L["GamePhotoDeleteConfirm"],
+            yesText: L["GamePhotoDelete"], cancelText: L["Cancel"]);
+        if (confirmed != true) return;
+        await RunAsync(async () =>
+        {
+            await Api.DeleteGamePhotoAsync(GameId, photo.Id);
+            _media?.Photos.Remove(photo);
+        });
+    }
+
+    private Task SaveNoteAsync() => RunAsync(async () =>
+    {
+        if (string.IsNullOrWhiteSpace(_note)) return;
+        var note = await Api.AddGameNoteAsync(GameId, _note);
+        _media?.Notes.Add(note);
+        _note = null;
+        Snackbar.Add(L["GameNoteSaved"], Severity.Success);
+    });
+
+    private Task DeleteNoteAsync(GameNoteDto note) => RunAsync(async () =>
+    {
+        await Api.DeleteGameNoteAsync(GameId, note.Id);
+        _media?.Notes.Remove(note);
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        try
+        {
+            await action();
+        }
+        catch (Exception e) when (e is ApiClientException or HttpRequestException)
+        {
+            ShowError(e);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void ShowError(Exception e) =>
+        Snackbar.Add(e switch
+        {
+            ApiClientException { Code: { } code } => L[$"Error_{code}"],
+            ApiClientException => L["Error_Unknown"],
+            _ => L["Error_ServerUnavailable"]
+        }, Severity.Error);
+}

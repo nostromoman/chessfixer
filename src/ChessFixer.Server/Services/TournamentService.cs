@@ -102,6 +102,16 @@ public class TournamentService(
             })
             .ToDictionaryAsync(r => r.RoundId, r => r.Dto);
         var noReport = new TournamentReportDto(ReportStatus.None, null, null, null, null, false);
+        var photoCounts = await db.GamePhotos
+            .Where(p => p.Game.Round.TournamentId == id)
+            .GroupBy(p => p.GameId)
+            .Select(g => new { GameId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.GameId, g => g.Count);
+        var noteCounts = await db.GameNotes
+            .Where(n => n.Game.Round.TournamentId == id)
+            .GroupBy(n => n.GameId)
+            .Select(g => new { GameId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.GameId, g => g.Count);
 
         return tournament.Rounds
             .OrderBy(r => r.Number)
@@ -118,7 +128,11 @@ public class TournamentService(
                     TimesMetBefore(r, g),
                     g.IsCatchUp,
                     g.PlayedAt,
-                    g.Pgn != null)).ToList(),
+                    g.Pgn != null,
+                    // The QR code only once the round has started (a pending pairing can still change).
+                    r.StartedAt is not null && g.Black is not null ? g.PhoneToken : null,
+                    photoCounts.GetValueOrDefault(g.Id),
+                    noteCounts.GetValueOrDefault(g.Id))).ToList(),
                 r.StartedAt,
                 reports.GetValueOrDefault(r.Id, noReport)))
             .ToList();

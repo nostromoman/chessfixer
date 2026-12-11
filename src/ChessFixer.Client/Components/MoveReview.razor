@@ -69,14 +69,7 @@
                 </tbody>
             </table>
         </div>
-        @if (AppendOnly)
-        {
-            <div class="d-flex flex-wrap gap-1">
-                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Backspace" Color="Color.Error"
-                           OnClick="DeleteLast" Disabled="@(LastFilled < 0)">@L["WizardDeleteLastMove"]</MudButton>
-            </div>
-        }
-        else
+        @if (!AppendOnly)
         {
         <div class="d-flex flex-wrap gap-1">
             <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" OnClick="AddAtEnd">
@@ -362,6 +355,16 @@
                    @oninput="e => TextChanged(index, e.Value?.ToString())"
                    @onblur="() => Normalize(index)"
                    @onkeydown="e => KeyDown(index, e)" />
+            @if (AppendOnly && index == LastFilled)
+            {
+                @* Replaying on the board: only the last move can be taken back, right next to it. *@
+                <span @onclick:stopPropagation="true">
+                    <MudTooltip Text="@L["WizardDeleteLastMove"]">
+                        <MudIconButton Icon="@Icons.Material.Outlined.Backspace" Color="Color.Error" Size="Size.Small" Class="pa-1"
+                                       aria-label="@L["WizardDeleteLastMove"]" OnClick="DeleteLast" />
+                    </MudTooltip>
+                </span>
+            }
             @if (check.Status == MoveStatus.Illegal)
             {
                 <MudIcon Icon="@Icons.Material.Filled.Error" Color="Color.Error" Size="Size.Small" Title="@title" />

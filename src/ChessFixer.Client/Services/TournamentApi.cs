@@ -167,6 +167,65 @@ public class TournamentApi(HttpClient http, ServerAuthenticationStateProvider au
     public Task<ScoresheetLinkDto> CancelScoresheetLinkAsync(int gameId, int linkId) =>
         SendAsync<ScoresheetLinkDto>(HttpMethod.Delete, $"api/games/{gameId}/scoresheet-links/{linkId}");
 
+    // ----- Photos taken at a game and notes about it -----
+
+    public Task<GameMediaDto> GetGameMediaAsync(int gameId) =>
+        SendAsync<GameMediaDto>(HttpMethod.Get, $"api/games/{gameId}/media");
+
+    public Task<GamePhotoDto> AddGamePhotoAsync(int gameId, PreparedPhoto photo) =>
+        SendAsync<GamePhotoDto>(HttpMethod.Post, $"api/games/{gameId}/photos", PhotoForm(photo, null));
+
+    public async Task DeleteGamePhotoAsync(int gameId, int photoId)
+    {
+        using var _ = await SendCoreAsync(HttpMethod.Delete, $"api/games/{gameId}/photos/{photoId}");
+    }
+
+    public Task<GameNoteDto> AddGameNoteAsync(int gameId, string text) =>
+        SendAsync<GameNoteDto>(HttpMethod.Post, $"api/games/{gameId}/notes", new AddGameNoteRequest(text));
+
+    public async Task DeleteGameNoteAsync(int gameId, int noteId)
+    {
+        using var _ = await SendCoreAsync(HttpMethod.Delete, $"api/games/{gameId}/notes/{noteId}");
+    }
+
+    /// <summary>The URL of a photo of a game (or its small version), for an img or a link.</summary>
+    public static string GamePhotoUrl(int gameId, int photoId, bool thumbnail = false) =>
+        $"api/games/{gameId}/photos/{photoId}{(thumbnail ? "?thumbnail=true" : "")}";
+
+    // ----- The phone page behind the QR code on a game card (no login: the game's token is the key) -----
+
+    private static string GameLinkUrl(string token, string path = "") =>
+        $"api/game-link/{Uri.EscapeDataString(token)}{path}";
+
+    public Task<GamePhoneDto> GetGamePhoneAsync(string token) =>
+        SendAsync<GamePhoneDto>(HttpMethod.Get, GameLinkUrl(token));
+
+    public Task<GamePhotoDto> AddGamePhotoViaPhoneAsync(string token, PreparedPhoto photo, string? author) =>
+        SendAsync<GamePhotoDto>(HttpMethod.Post, GameLinkUrl(token, "/photos"), PhotoForm(photo, author));
+
+    public Task<GameNoteDto> AddGameNoteViaPhoneAsync(string token, string text, string? author) =>
+        SendAsync<GameNoteDto>(HttpMethod.Post, GameLinkUrl(token, "/notes"), new AddGameNoteRequest(text, author));
+
+    /// <summary>Starts the analysis on the phone: a link for the scoresheet wizard (page foto/{token}).</summary>
+    public Task<ScoresheetLinkDto> CreateScoresheetLinkViaPhoneAsync(string token) =>
+        SendAsync<ScoresheetLinkDto>(HttpMethod.Post, GameLinkUrl(token, "/scoresheet-link"));
+
+    public static string GamePhotoViaPhoneUrl(string token, int photoId, bool thumbnail = false) =>
+        GameLinkUrl(token, $"/photos/{photoId}{(thumbnail ? "?thumbnail=true" : "")}");
+
+    private static MultipartFormDataContent PhotoForm(PreparedPhoto photo, string? author)
+    {
+        var form = new MultipartFormDataContent();
+        var image = new ByteArrayContent(photo.Data);
+        image.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(photo.ContentType);
+        form.Add(image, "photo", "photo.jpg");
+        var thumbnail = new ByteArrayContent(photo.Thumbnail);
+        thumbnail.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+        form.Add(thumbnail, "thumbnail", "thumbnail.jpg");
+        if (!string.IsNullOrWhiteSpace(author)) form.Add(new StringContent(author.Trim()), "author");
+        return form;
+    }
+
     // ----- The phone page behind the QR code (no login: the token is the key) -----
 
     private static string LinkUrl(string token, string path = "") =>

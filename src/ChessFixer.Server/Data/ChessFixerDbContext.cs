@@ -1,5 +1,6 @@
 using ChessFixer.Server.Services.Clubs;
 using ChessFixer.Server.Services.Reports;
+using ChessFixer.Shared.Dtos;
 using ChessFixer.Shared.Enums;
 using ChessFixer.Shared.Pgn;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,8 @@ public class ChessFixerDbContext(DbContextOptions<ChessFixerDbContext> options) 
     public DbSet<GameAnalysis> GameAnalyses => Set<GameAnalysis>();
     public DbSet<GameScoresheet> GameScoresheets => Set<GameScoresheet>();
     public DbSet<ScoresheetUploadLink> ScoresheetUploadLinks => Set<ScoresheetUploadLink>();
+    public DbSet<GamePhoto> GamePhotos => Set<GamePhoto>();
+    public DbSet<GameNote> GameNotes => Set<GameNote>();
     public DbSet<AppSettings> AppSettings => Set<AppSettings>();
     public DbSet<WritingStyle> WritingStyles => Set<WritingStyle>();
     public DbSet<Club> Clubs => Set<Club>();
@@ -160,6 +163,8 @@ public class ChessFixerDbContext(DbContextOptions<ChessFixerDbContext> options) 
         {
             game.HasIndex(g => new { g.RoundId, g.Number }).IsUnique();
             game.Property(g => g.Pgn).HasMaxLength(PgnText.MaxLength);
+            game.Property(g => g.PhoneToken).HasMaxLength(64);
+            game.HasIndex(g => g.PhoneToken).IsUnique();
             game.HasOne(g => g.White).WithMany().HasForeignKey(g => g.WhiteId).OnDelete(DeleteBehavior.Restrict);
             game.HasOne(g => g.Black).WithMany().HasForeignKey(g => g.BlackId).OnDelete(DeleteBehavior.Restrict);
             game.ToTable(t =>
@@ -200,6 +205,20 @@ public class ChessFixerDbContext(DbContextOptions<ChessFixerDbContext> options) 
             sheet.Property(s => s.ReadError).HasMaxLength(1000);
             sheet.Property(s => s.ReadModel).HasMaxLength(100);
             sheet.Property(s => s.ReadRemarks).HasMaxLength(2000);
+        });
+
+        modelBuilder.Entity<GamePhoto>(photo =>
+        {
+            photo.HasOne(p => p.Game).WithMany(g => g.Photos).HasForeignKey(p => p.GameId).OnDelete(DeleteBehavior.Cascade);
+            photo.Property(p => p.ContentType).HasMaxLength(50);
+            photo.Property(p => p.UploadedBy).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<GameNote>(note =>
+        {
+            note.HasOne(n => n.Game).WithMany(g => g.Notes).HasForeignKey(n => n.GameId).OnDelete(DeleteBehavior.Cascade);
+            note.Property(n => n.Text).HasMaxLength(GameNoteRules.MaxLength);
+            note.Property(n => n.Author).HasMaxLength(100);
         });
 
         modelBuilder.Entity<ScoresheetUploadLink>(link =>

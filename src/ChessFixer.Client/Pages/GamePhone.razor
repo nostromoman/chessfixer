@@ -1,0 +1,229 @@
+@page "/partij/{Token}"
+@layout LoginLayout
+@attribute [AllowAnonymous]
+@inject TournamentApi Api
+@inject IStringLocalizer<Strings> L
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+@* The page behind the QR code on a game card, opened on a phone: no login (the game's token in the link is the key).
+   Anyone at the game can add the analysis (from a photo of the scoresheet, on the scoresheet page), photos and
+   notes. Removing photos and notes is only possible on the computer. *@
+<PageTitle>@(_game is { } title ? $"{title.White} – {title.Black}" : L["AppTitle"])</PageTitle>
+
+<MudPaper Elevation="3" Class="phone-wizard">
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    }
+    else if (_game is not { } game)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        <div class="d-flex align-center gap-2 mb-3">
+            <MudIcon Icon="@Icons.Material.Filled.Groups" Color="Color.Primary" Size="Size.Large" />
+            <div>
+                <MudText Typo="Typo.h6"><b>@game.White</b> – <b>@game.Black</b></MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    @game.Tournament · @L["Round", game.Round]@(game.Board is { } board ? $" · {L["Board"]} {board}" : "")
+                    @if (game.Result != GameResult.NotPlayed)
+                    {
+                        <text> · </text><b>@L[$"Result_{game.Result}"]</b>
+                    }
+                </MudText>
+            </div>
+        </div>
+
+        @* The file input stays on the page while the photos are read from it. *@
+        <InputFile id="game-phone-photos" OnChange="PhotosChosenAsync" accept="image/*" multiple hidden disabled="@_busy" />
+
+        <MudTabs @bind-ActivePanelIndex="_tab" Elevation="0" Rounded="true" Centered="true" MinimumTabWidth="80px" TabPanelsClass="pt-4">
+            <MudTabPanel Text="@L["PgnAdd"]" Icon="@Icons.Material.Filled.QueryStats">
+                @if (game.HasPgn)
+                {
+                    <MudAlert Severity="Severity.Success">@L["PhoneGameAnalysisDone"]</MudAlert>
+                }
+                else if (game.CanAnalyse)
+                {
+                    <MudText Typo="Typo.body2" Class="mb-4">@L["PhoneGameAnalysisHelp"]</MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                               StartIcon="@Icons.Material.Filled.PhotoCamera" Disabled="_busy" OnClick="StartAnalysisAsync">@L["PgnAdd"]</MudButton>
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Info" Class="mb-3">@L["PhoneGameAnalysisNotYet"]</MudAlert>
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" Disabled="_busy"
+                               OnClick="LoadAsync">@L["PhoneGameRefresh"]</MudButton>
+                }
+            </MudTabPanel>
+            <MudTabPanel Text="@($"{L["GamePhotos"]} ({game.Photos.Count})")" Icon="@Icons.Material.Filled.PhotoCamera">
+                <MudText Typo="Typo.body2" Class="mb-3">@L["PhoneGamePhotosHelp"]</MudText>
+                @Name()
+                <MudButton HtmlTag="label" for="game-phone-photos" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                           FullWidth="true" Class="mb-3" StartIcon="@Icons.Material.Filled.AddAPhoto" Disabled="_busy">@L["GameAddPhoto"]</MudButton>
+                @if (_uploading)
+                {
+                    <MudText Typo="Typo.body2" Class="mb-1">@L["GamePhotoUploading"]</MudText>
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-3" />
+                }
+                <GamePhotoGrid Photos="game.Photos" UrlOf="@((p, thumbnail) => TournamentApi.GamePhotoViaPhoneUrl(Token, p.Id, thumbnail))" />
+            </MudTabPanel>
+            <MudTabPanel Text="@($"{L["GameNotes"]} ({game.Notes.Count})")" Icon="@Icons.Material.Filled.Comment">
+                <MudText Typo="Typo.body2" Class="mb-3">@L["PhoneGameNotesHelp"]</MudText>
+                @Name()
+                <MudTextField T="string" @bind-Value="_note" Label="@L["GameNoteLabel"]" Placeholder="@L["GameNotePlaceholder"]"
+                              Variant="Variant.Outlined" Lines="4" Sizing="InputSizing.Auto" MaxLength="GameNoteRules.MaxLength"
+                              Immediate="true" Disabled="_busy" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" Class="mt-2 mb-4"
+                           StartIcon="@Icons.Material.Filled.Save" Disabled="@(_busy || string.IsNullOrWhiteSpace(_note))"
+                           OnClick="SaveNoteAsync">@L["GameNoteSave"]</MudButton>
+                <GameNoteList Notes="game.Notes" />
+            </MudTabPanel>
+        </MudTabs>
+    }
+</MudPaper>
+
+@code {
+    [Parameter] public string Token { get; set; } = "";
+
+    /// <summary>The name typed on this phone is remembered for the next game.</summary>
+    private const string NameKey = "chessfixer.phone-name";
+
+    private GamePhoneDto? _game;
+    private string? _error;
+    private string? _note;
+    private string? _name;
+    private int _tab;
+    private bool _busy;
+    private bool _uploading;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _name = await JS.InvokeAsync<string?>("localStorage.getItem", NameKey);
+            StateHasChanged();
+        }
+        catch (Exception)
+        {
+            // No storage (private window): the name is simply not remembered.
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _game = await Api.GetGamePhoneAsync(Token);
+        }
+        catch (Exception e) when (e is ApiClientException or HttpRequestException)
+        {
+            _error = Message(e);
+        }
+    }
+
+    private RenderFragment Name() =>
+        @<MudTextField T="string" Value="_name" ValueChanged="NameChangedAsync" Label="@L["PhoneGameName"]"
+                       HelperText="@L["PhoneGameNameHelp"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                       MaxLength="GameNoteRules.MaxAuthorLength" Class="mb-3" />;
+
+    private async Task NameChangedAsync(string? name)
+    {
+        _name = name;
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.setItem", NameKey, name ?? "");
+        }
+        catch (Exception)
+        {
+            // Not remembered; still used for this page.
+        }
+    }
+
+    /// <summary>The analysis is made on the scoresheet page (photo, reading, checking on the board).</summary>
+    private async Task StartAnalysisAsync()
+    {
+        _busy = true;
+        try
+        {
+            var link = await Api.CreateScoresheetLinkViaPhoneAsync(Token);
+            Navigation.NavigateTo($"foto/{Uri.EscapeDataString(link.Token)}?partij={Uri.EscapeDataString(Token)}");
+        }
+        catch (Exception e) when (e is ApiClientException or HttpRequestException)
+        {
+            Snackbar.Add(Message(e), Severity.Error);
+            await LoadAsync(); // e.g. the moves were added meanwhile
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task PhotosChosenAsync(InputFileChangeEventArgs e)
+    {
+        _busy = _uploading = true;
+        var added = 0;
+        try
+        {
+            foreach (var file in e.GetMultipleFiles(20))
+            {
+                var photo = await Api.AddGamePhotoViaPhoneAsync(Token, await PreparedPhoto.FromAsync(file), _name);
+                _game?.Photos.Add(photo);
+                added++;
+                StateHasChanged();
+            }
+        }
+        catch (IOException)
+        {
+            Snackbar.Add(L["Error_InvalidScoresheetImage"], Severity.Error);
+        }
+        catch (OperationCanceledException)
+        {
+            Snackbar.Add(L["PhoneUploadStuck"], Severity.Error);
+        }
+        catch (Exception ex) when (ex is ApiClientException or HttpRequestException)
+        {
+            Snackbar.Add(Message(ex), Severity.Error);
+        }
+        finally
+        {
+            _busy = _uploading = false;
+        }
+        if (added > 0) Snackbar.Add(L["GamePhotosAdded", added], Severity.Success);
+    }
+
+    private async Task SaveNoteAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_note)) return;
+        _busy = true;
+        try
+        {
+            var note = await Api.AddGameNoteViaPhoneAsync(Token, _note, _name);
+            _game?.Notes.Add(note);
+            _note = null;
+            Snackbar.Add(L["GameNoteSaved"], Severity.Success);
+        }
+        catch (Exception e) when (e is ApiClientException or HttpRequestException)
+        {
+            Snackbar.Add(Message(e), Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private string Message(Exception e) => e switch
+    {
+        ApiClientException { Code: { } code } => L[$"Error_{code}"],
+        ApiClientException => L["Error_Unknown"],
+        _ => L["Error_ServerUnavailable"]
+    };
+}

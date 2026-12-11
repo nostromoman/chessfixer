@@ -81,5 +81,11 @@ public enum ApiErrorCode
     /// <summary>The QR code (link) to send a scoresheet photo is unknown, expired, used or cancelled.</summary>
     UploadLinkInvalid,
     /// <summary>The game already has moves (e.g. saved meanwhile on another device).</summary>
-    GameHasMoves
+    GameHasMoves,
+    /// <summary>The QR code of a game card is unknown, or no longer usable (the tournament was closed long ago).</summary>
+    GameLinkInvalid,
+    /// <summary>A note of a game is empty or too long.</summary>
+    InvalidNote,
+    /// <summary>The photo or note of a game does not exist (any more).</summary>
+    GameMediaNotFound
 }

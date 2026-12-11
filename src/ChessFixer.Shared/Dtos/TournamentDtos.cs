@@ -117,8 +117,13 @@ public record RoundDto(int Number, bool IsStarted, IReadOnlyList<GameDto> Games,
 /// <param name="TimesMetBefore">How often the two players met in earlier rounds of this tournament (forfeits not
 /// counted, as in the pairing). 2 or more: this game is (at least) their third meeting.</param>
 /// <param name="HasPgn">The moves of the game were added as PGN (fetched separately: games/{id}/pgn).</param>
+/// <param name="PhoneToken">The key in the QR code on the game card (phone page: partij/{token}); only for a game
+/// with two players in a started round.</param>
+/// <param name="PhotoCount">The photos taken at the game.</param>
+/// <param name="NoteCount">The notes about the game.</param>
 public record GameDto(int Id, int Number, int? Board, GamePlayerDto White, GamePlayerDto? Black, GameResult Result,
-    int TimesMetBefore = 0, bool IsCatchUp = false, DateTime? PlayedAt = null, bool HasPgn = false);
+    int TimesMetBefore = 0, bool IsCatchUp = false, DateTime? PlayedAt = null, bool HasPgn = false,
+    string? PhoneToken = null, int PhotoCount = 0, int NoteCount = 0);
 
 /// <param name="IsDeleted">The player has been deleted from the player list.</param>
 /// <param name="IsGuest">A guest player; only filled where the UI shows it (the player statistics).</param>

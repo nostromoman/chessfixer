@@ -1,4 +1,6 @@
 @inject IStringLocalizer<Strings> L
+@inject IDialogService Dialogs
+@inject NavigationManager Navigation
 
 @* One game as a card: both players with color and photo, the result in the middle. *@
 <MudPaper Elevation="2" Class="@CardClass">
@@ -28,14 +30,47 @@
         {
             <span class="game-card-live">@L["Status_Playing"]</span>
         }
-        @if (CanHavePgn && OnPgn.HasDelegate)
+        @if (HasActions)
         {
-            @* With moves the button opens the analysis (the moves can be changed there); without, it creates it. *@
-            <MudTooltip Text="@(Game.HasPgn ? L["PhoneOpenAnalysis"] : L["PgnAdd"])" Class="game-card-pgn">
-                <MudIconButton Icon="@(Game.HasPgn ? Icons.Material.Filled.Description : Icons.Material.Outlined.NoteAdd)"
-                               Color="@(Game.HasPgn ? Color.Primary : Color.Default)" Size="Size.Small"
-                               Disabled="Disabled" aria-label="@(Game.HasPgn ? L["PhoneOpenAnalysis"] : L["PgnAdd"])" OnClick="() => OnPgn.InvokeAsync()" />
-            </MudTooltip>
+            @* What the game has (analysis, photos, notes) as small buttons, and the menu to add more. *@
+            <div class="game-card-tools">
+                @if (Game.HasPgn)
+                {
+                    <MudTooltip Text="@L["PhoneOpenAnalysis"]">
+                        <MudIconButton Icon="@Icons.Material.Filled.QueryStats" Color="Color.Primary" Size="Size.Small"
+                                       Disabled="Disabled" aria-label="@L["PhoneOpenAnalysis"]" OnClick="() => OnPgn.InvokeAsync()" />
+                    </MudTooltip>
+                }
+                @if (Game.PhotoCount > 0)
+                {
+                    <MudTooltip Text="@L["GamePhotosCount", Game.PhotoCount]">
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Class="game-card-count"
+                                   StartIcon="@Icons.Material.Filled.PhotoCamera" Disabled="Disabled"
+                                   OnClick="() => OpenMediaAsync(GameMediaDialog.PhotosTab)">@Game.PhotoCount</MudButton>
+                    </MudTooltip>
+                }
+                @if (Game.NoteCount > 0)
+                {
+                    <MudTooltip Text="@L["GameNotesCount", Game.NoteCount]">
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Class="game-card-count"
+                                   StartIcon="@Icons.Material.Filled.Comment" Disabled="Disabled"
+                                   OnClick="() => OpenMediaAsync(GameMediaDialog.NotesTab)">@Game.NoteCount</MudButton>
+                    </MudTooltip>
+                }
+                <MudMenu Icon="@Icons.Material.Filled.MoreHoriz" Size="Size.Small" Dense="true" Disabled="Disabled"
+                         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" aria-label="@L["GameMenu"]">
+                    @* With moves the analysis is opened (the moves can be changed there); without, it is created. *@
+                    <MudMenuItem Icon="@Icons.Material.Filled.QueryStats" Disabled="@(!CanHavePgn)" OnClick="() => OnPgn.InvokeAsync()">
+                        @(Game.HasPgn ? L["PhoneOpenAnalysis"] : L["PgnAdd"])
+                    </MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.AddAPhoto" OnClick="() => OpenMediaAsync(GameMediaDialog.PhotosTab)">
+                        @L["GameAddPhoto"]
+                    </MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.AddComment" OnClick="() => OpenMediaAsync(GameMediaDialog.NotesTab)">
+                        @L["GameAddNote"]
+                    </MudMenuItem>
+                </MudMenu>
+            </div>
         }
     </div>
 
@@ -54,6 +89,15 @@
             else
             {
                 <span class="game-card-vs">VS</span>
+            }
+            @if (HasActions && PhoneLink is { } link)
+            {
+                @* Scanned with a phone: add the analysis, photos and notes there. Click for a larger code. *@
+                <MudTooltip Text="@L["GameQrTooltip"]">
+                    <button type="button" class="game-card-qr" aria-label="@L["GameQrTitle"]" @onclick="() => ShowQrAsync(link)">
+                        @((MarkupString)QrCode.Svg(link))
+                    </button>
+                </MudTooltip>
             }
         </div>
 
@@ -106,6 +150,26 @@
     private bool CanHavePgn =>
         IsStarted && Game.Black is not null
         && (Game.HasPgn || Game.Result is GameResult.WhiteWins or GameResult.Draw or GameResult.BlackWins);
+
+    /// <summary>A real game (two players) in a started round, on a page that handles the analysis: the menu (analysis,
+    /// photos, notes) and the QR code are shown.</summary>
+    private bool HasActions => IsStarted && Game.Black is not null && OnPgn.HasDelegate;
+
+    /// <summary>The phone page of the game (the QR code); null when the game has none.</summary>
+    private string? PhoneLink => Game.PhoneToken is { } token ? Navigation.ToAbsoluteUri($"partij/{token}").ToString() : null;
+
+    private async Task OpenMediaAsync(int tab)
+    {
+        var title = Game.Black is { } black ? $"{Game.White.Name} – {black.Name}" : Game.White.Name;
+        await Dialogs.ShowAsync<GameMediaDialog>(title,
+            new DialogParameters<GameMediaDialog> { { d => d.GameId, Game.Id }, { d => d.Tab, tab } },
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true });
+    }
+
+    private Task ShowQrAsync(string link) =>
+        Dialogs.ShowAsync<GameQrDialog>(L["GameQrTitle"],
+            new DialogParameters<GameQrDialog> { { d => d.Link, link } },
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true });
 
     /// <summary>Started, on a board and no result yet.</summary>
     private bool IsPlaying => IsStarted && Game.Board is not null && Game.Result == GameResult.NotPlayed;

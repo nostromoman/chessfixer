@@ -1,0 +1,47 @@
+@inject IStringLocalizer<Strings> L
+
+@* The photos taken at a game as small tiles; a tile opens the photo itself in a new tab. On the computer a photo can
+   be removed (OnDelete); on the phone page not. *@
+@if (Photos.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@L["GamePhotosEmpty"]</MudText>
+}
+else
+{
+    <div class="game-photo-grid">
+        @foreach (var photo in Photos)
+        {
+            <div class="game-photo">
+                <a href="@UrlOf(photo, false)" target="_blank" rel="noopener" title="@L["GamePhotoOpen"]">
+                    <img src="@UrlOf(photo, true)" alt="@L["GamePhotoOpen"]" loading="lazy" />
+                </a>
+                <div class="game-photo-caption">
+                    <span>@Who(photo)</span>
+                    @if (OnDelete.HasDelegate)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" Class="pa-1"
+                                       aria-label="@L["GamePhotoDelete"]" Disabled="Disabled" OnClick="() => OnDelete.InvokeAsync(photo)" />
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<GamePhotoDto> Photos { get; set; } = [];
+
+    /// <summary>The URL of a photo: (photo, thumbnail) => URL.</summary>
+    [Parameter, EditorRequired] public Func<GamePhotoDto, bool, string> UrlOf { get; set; } = null!;
+
+    [Parameter] public EventCallback<GamePhotoDto> OnDelete { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>When and by whom, short: "12 dec 20:31 · Jan".</summary>
+    private string Who(GamePhotoDto photo) =>
+        string.Join(" · ", new[]
+        {
+            photo.UploadedAt.ToLocalTime().ToString("d MMM HH:mm"),
+            photo.UploadedBy ?? (photo.ViaPhone ? L["GameViaPhone"].Value : null)
+        }.Where(s => s is not null));
+}

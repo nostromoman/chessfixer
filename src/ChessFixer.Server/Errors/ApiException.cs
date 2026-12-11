@@ -17,12 +17,14 @@ public sealed class ApiException(ApiErrorCode code, string? detail = null) : Exc
         ApiErrorCode.TournamentNotFound or ApiErrorCode.PlayerNotFound or ApiErrorCode.GameNotFound
             or ApiErrorCode.UserNotFound or ApiErrorCode.WritingStyleNotFound or ApiErrorCode.ClubNotFound
             or ApiErrorCode.ScoresheetNotFound or ApiErrorCode.UploadLinkInvalid
+            or ApiErrorCode.GameLinkInvalid or ApiErrorCode.GameMediaNotFound
             => StatusCodes.Status404NotFound,
         ApiErrorCode.TitleRequired or ApiErrorCode.FirstNameRequired or ApiErrorCode.InvalidSettings or ApiErrorCode.InvalidResult
             or ApiErrorCode.InvalidPhoto or ApiErrorCode.InvalidRating
             or ApiErrorCode.UserNameRequired or ApiErrorCode.DisplayNameRequired or ApiErrorCode.PasswordTooShort
             or ApiErrorCode.CurrentPasswordIncorrect or ApiErrorCode.WritingStyleNameRequired
             or ApiErrorCode.ClubNameRequired or ApiErrorCode.InvalidPgn or ApiErrorCode.InvalidScoresheetImage
+            or ApiErrorCode.InvalidNote
             => StatusCodes.Status400BadRequest,
         ApiErrorCode.InvalidCredentials => StatusCodes.Status401Unauthorized,
         ApiErrorCode.TooManyLoginAttempts => StatusCodes.Status429TooManyRequests,

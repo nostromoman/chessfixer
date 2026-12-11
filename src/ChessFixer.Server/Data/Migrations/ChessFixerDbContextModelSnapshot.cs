@@ -311,6 +311,11 @@ namespace ChessFixer.Server.Data.Migrations
                         .HasMaxLength(20000)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PhoneToken")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("PlayedAt")
                         .HasColumnType("TEXT");
 
@@ -340,6 +345,9 @@ namespace ChessFixer.Server.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BlackId");
+
+                    b.HasIndex("PhoneToken")
+                        .IsUnique();
 
                     b.HasIndex("WhiteId");
 
@@ -409,6 +417,76 @@ namespace ChessFixer.Server.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("GameAnalyses");
+                });
+
+            modelBuilder.Entity("ChessFixer.Server.Data.GameNote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Author")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("GameId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ViaPhone")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameId");
+
+                    b.ToTable("GameNotes");
+                });
+
+            modelBuilder.Entity("ChessFixer.Server.Data.GamePhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<int>("GameId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Thumbnail")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UploadedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ViaPhone")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameId");
+
+                    b.ToTable("GamePhotos");
                 });
 
             modelBuilder.Entity("ChessFixer.Server.Data.GameScoresheet", b =>
@@ -983,6 +1061,28 @@ namespace ChessFixer.Server.Data.Migrations
                     b.Navigation("Game");
                 });
 
+            modelBuilder.Entity("ChessFixer.Server.Data.GameNote", b =>
+                {
+                    b.HasOne("ChessFixer.Server.Data.Game", "Game")
+                        .WithMany("Notes")
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Game");
+                });
+
+            modelBuilder.Entity("ChessFixer.Server.Data.GamePhoto", b =>
+                {
+                    b.HasOne("ChessFixer.Server.Data.Game", "Game")
+                        .WithMany("Photos")
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Game");
+                });
+
             modelBuilder.Entity("ChessFixer.Server.Data.GameScoresheet", b =>
                 {
                     b.HasOne("ChessFixer.Server.Data.Game", "Game")
@@ -1105,6 +1205,10 @@ namespace ChessFixer.Server.Data.Migrations
             modelBuilder.Entity("ChessFixer.Server.Data.Game", b =>
                 {
                     b.Navigation("Analysis");
+
+                    b.Navigation("Notes");
+
+                    b.Navigation("Photos");
 
                     b.Navigation("Scoresheets");
                 });
