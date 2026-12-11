@@ -18,6 +18,7 @@ namespace ChessFixer.Server.Services.Reports;
 public class WordPressService(
     ChessFixerDbContext db,
     IWordPressClient client,
+    Analysis.GameAnalysisService analyses,
     IHubContext<TournamentHub> hub,
     TimeProvider time,
     ILogger<WordPressService> logger)
@@ -114,6 +115,16 @@ public class WordPressService(
             })
             .ToListAsync(cancellationToken);
 
+        // The games with moves, as boards for the RPB Chessboard plugin, in the order they were played.
+        var gameIds = await db.Games.AsNoTracking()
+            .Where(g => g.Round.TournamentId == tournamentId && g.Pgn != null
+                        && (roundNumber == null || g.Round.Number == roundNumber))
+            .OrderBy(g => g.Round.Number).ThenBy(g => g.Board).ThenBy(g => g.Number)
+            .Select(g => g.Id)
+            .ToListAsync(cancellationToken);
+        var games = new List<BlogGame>();
+        foreach (var gameId in gameIds) games.Add(WordPressPostBuilder.Game(await analyses.GetAsync(gameId)));
+
         var fallbackTitle = roundNumber is { } n ? $"{tournament.Title} – ronde {n}" : tournament.Title;
         var (title, paragraphs) = WordPressPostBuilder.Split(text, fallbackTitle);
 
@@ -129,7 +140,7 @@ public class WordPressService(
                 uploaded.Add(new BlogPhoto(media.Id, media.Url, caption));
             }
 
-            var post = await client.CreateDraftAsync(settings, title, WordPressPostBuilder.Content(paragraphs, uploaded),
+            var post = await client.CreateDraftAsync(settings, title, WordPressPostBuilder.Content(paragraphs, uploaded, games),
                 uploaded.FirstOrDefault()?.MediaId, cancellationToken);
 
             report.WordPressPostId = post.Id;
@@ -139,7 +150,7 @@ public class WordPressService(
             await hub.Clients.All.SendAsync(TournamentHubContract.TournamentChanged, tournamentId, cancellationToken);
             logger.LogInformation("Report of tournament {TournamentId} (round {Round}) sent to WordPress as draft {PostId}.",
                 tournamentId, roundNumber, post.Id);
-            return new WordPressPostDto(post.Id, report.WordPressEditUrl, uploaded.Count);
+            return new WordPressPostDto(post.Id, report.WordPressEditUrl, uploaded.Count, games.Count);
         }
         catch (WordPressException e)
         {

@@ -152,7 +152,7 @@
         try
         {
             var post = await Api.SendReportToWordPressAsync(TournamentId, RoundNumber);
-            Snackbar.Add(L["WordPressSent", post.Photos], Severity.Success);
+            Snackbar.Add(L["WordPressSent", post.Photos, post.Games], Severity.Success);
             try
             {
                 await JS.InvokeVoidAsync("open", post.EditUrl, "_blank");

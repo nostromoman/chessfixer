@@ -62,6 +62,8 @@ public class WordPressTests : ApiTestBase
         await ReadAsync<GamePhotoDto>(await phone.PostAsync($"api/game-link/{game.PhoneToken}/photos", PhotoForm()));
 
         await FinishActiveRoundAsync(id);
+        Assert.Equal(HttpStatusCode.NoContent, (await phone.PostAsJsonAsync($"api/game-link/{game.PhoneToken}/moves",
+            new ScoresheetPgnRequest(["e4", "e5", "Nf3"]))).StatusCode);
         await PostAsync<TournamentDto>($"api/tournaments/{id}/close", null);
 
         // Not set up yet.
@@ -74,6 +76,7 @@ public class WordPressTests : ApiTestBase
         await PutAsync<WordPressSettingsDto>("api/settings/wordpress", new UpdateWordPressSettings("https://www.club.nl", "redactie", "geheim"));
         var post = await PostAsync<WordPressPostDto>($"api/tournaments/{id}/report/wordpress", null);
         Assert.Equal(2, post.Photos);
+        Assert.Equal(1, post.Games);
         Assert.Equal("https://www.club.nl/wp-admin/post.php?post=500&action=edit", post.EditUrl);
 
         var draft = Assert.Single(_wordPress.Drafts);
@@ -81,6 +84,8 @@ public class WordPressTests : ApiTestBase
         Assert.Equal(1, draft.FeaturedMediaId);                  // the first photo
         Assert.Contains("<!-- wp:paragraph -->", draft.Content);
         Assert.Contains("wp-image-2", draft.Content);             // the second photo in the text
+        Assert.Contains("<!-- wp:shortcode -->\n[pgn]\n[Event \"", draft.Content); // the game as a board (RPB Chessboard)
+        Assert.Contains("1. e4 e5 2. Nf3 1-0\n[/pgn]", draft.Content);
         Assert.Equal(2, _wordPress.Uploads.Count);
         Assert.All(_wordPress.Uploads, caption => Assert.Contains("(ronde 1)", caption));
 
@@ -103,6 +108,27 @@ public class WordPressTests : ApiTestBase
         Assert.True(content.IndexOf("wp-image-2", StringComparison.Ordinal) < content.IndexOf("<p>Drie</p>", StringComparison.Ordinal));
         Assert.Contains("<!-- wp:gallery", content);              // the rest at the end
         Assert.Contains("wp-image-4", content);
+    }
+
+    [Fact]
+    public void PostBuilder_AnnotatesTheEngineVerdicts()
+    {
+        var plies = new List<PlyDto>
+        {
+            new(1, true, "f3", "f2f3", "fen1", Quality: MoveQuality.Inaccuracy),
+            new(1, false, "e5", "e7e5", "fen2"),
+            new(2, true, "g4", "g2g4", "fen3", Quality: MoveQuality.Blunder, BestSan: "e4",
+                BestEvaluation: new EvaluationDto(-50, null, 40)),
+            new(2, false, "Qh4#", "d8h4", "fen4")
+        };
+        var game = new GameAnalysisDto(1, 1, "Toernooi", 3, false, null, new GamePlayerDto(1, "Jan"), new GamePlayerDto(2, "Piet"),
+            GameResult.BlackWins, "[Event \"Toernooi\"]\n[White \"Jan\"]\n[Black \"Piet\"]\n\n1. f3 e5 2. g4 Qh4# 0-1", "start",
+            plies, null, new AnalysisSummaryDto(AnalysisStatus.Done, 4, 4, 12.4, 99.6), null, "Stockfish", 18, null, null);
+
+        var blog = WordPressPostBuilder.Game(game);
+        Assert.Equal("Jan – Piet (ronde 3): 0-1", blog.Title);
+        Assert.Equal("[Event \"Toernooi\"]\n[White \"Jan\"]\n[Black \"Piet\"]\n\n1. f3 $6 e5 2. g4 $4 {Beter was e4 (-0,5).} 2... Qh4# 0-1", blog.Pgn);
+        Assert.Equal("Nauwkeurigheid volgens Stockfish: Jan 12%, Piet 100%.", blog.Summary);
     }
 
     // ---------- Helpers ----------

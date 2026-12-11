@@ -77,4 +77,5 @@ public record UpdateWordPressSettings(string Url, string UserName, string? Passw
 public record WordPressTestResult(bool Success, string? UserName, string? Error);
 
 /// <summary>A blog post made of a report: a draft in WordPress, to finish and publish there.</summary>
-public record WordPressPostDto(int PostId, string EditUrl, int Photos);
+/// <param name="Games">The games with moves, shown as a board (RPB Chessboard plugin).</param>
+public record WordPressPostDto(int PostId, string EditUrl, int Photos, int Games = 0);
