@@ -64,3 +64,17 @@ public record TournamentDefaultsDto(
         pairingSystem, GameTimeMinutes, IncrementSeconds, PointsForWin, PointsForDraw, PointsForLoss,
         PointsForBye, Boards, IsRated, PointsForAbsence);
 }
+
+/// <summary>The club's WordPress site, where a report is sent as a draft blog post.</summary>
+/// <param name="Url">The address of the site, e.g. https://www.mijnschaakclub.nl.</param>
+/// <param name="HasPassword">The application password itself is never sent to the client.</param>
+public record WordPressSettingsDto(string Url, string UserName, bool HasPassword);
+
+/// <param name="Password">The application password; null keeps the current one, an empty string removes it.</param>
+public record UpdateWordPressSettings(string Url, string UserName, string? Password);
+
+/// <param name="UserName">The WordPress user the application password belongs to, when the test succeeded.</param>
+public record WordPressTestResult(bool Success, string? UserName, string? Error);
+
+/// <summary>A blog post made of a report: a draft in WordPress, to finish and publish there.</summary>
+public record WordPressPostDto(int PostId, string EditUrl, int Photos);

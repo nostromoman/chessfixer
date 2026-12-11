@@ -87,5 +87,9 @@ public enum ApiErrorCode
     /// <summary>A note of a game is empty or too long.</summary>
     InvalidNote,
     /// <summary>The photo or note of a game does not exist (any more).</summary>
-    GameMediaNotFound
+    GameMediaNotFound,
+    /// <summary>WordPress (address, user, application password) is not set up in the settings.</summary>
+    WordPressNotConfigured,
+    /// <summary>WordPress refused or did not answer; the detail says why.</summary>
+    WordPressFailed
 }

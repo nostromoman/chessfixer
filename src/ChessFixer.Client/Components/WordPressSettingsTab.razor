@@ -1,0 +1,125 @@
+@inject TournamentApi Api
+@inject ISnackbar Snackbar
+@inject IStringLocalizer<Strings> L
+
+@* Settings tab "WordPress": the club's website, where a report is sent as a draft blog post. Uses the REST API that is
+   built into WordPress with an application password (no plugin). The password itself never comes back from the server. *@
+<MudPaper Class="pa-4" Elevation="0" Style="max-width: 48em">
+    <div class="d-flex align-center gap-2 mb-1">
+        <MudIcon Icon="@Icons.Material.Filled.Web" Color="Color.Primary" />
+        <MudText Typo="Typo.h6">@L["WordPress"]</MudText>
+    </div>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">@L["WordPressIntro"]</MudText>
+
+    @if (_loaded is null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-3">
+            <MudTextField @bind-Value="_url" Label="@L["WordPressUrl"]" Placeholder="https://www.mijnschaakclub.nl"
+                          HelperText="@L["WordPressUrlHelp"]" Variant="Variant.Outlined" Immediate="true" Disabled="_busy" />
+            <MudTextField @bind-Value="_userName" Label="@L["WordPressUserName"]" HelperText="@L["WordPressUserNameHelp"]"
+                          Variant="Variant.Outlined" Immediate="true" Disabled="_busy" autocomplete="off" />
+            <MudTextField @bind-Value="_password" Label="@L["WordPressPassword"]" InputType="InputType.Password"
+                          Placeholder="@(_loaded.HasPassword ? "••••••••" : "xxxx xxxx xxxx xxxx xxxx xxxx")"
+                          HelperText="@(_loaded.HasPassword ? L["WordPressPasswordKeepHelp"].Value : L["WordPressPasswordHelp"].Value)"
+                          Variant="Variant.Outlined" Immediate="true" Disabled="_busy" autocomplete="new-password" />
+        </div>
+
+        @if (_test is { Success: true } ok)
+        {
+            <MudAlert Severity="Severity.Success" Dense="true" Class="mt-4">@L["WordPressTestOk", ok.UserName ?? ""]</MudAlert>
+        }
+        else if (_test is { Success: false } failed)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-4">@failed.Error</MudAlert>
+        }
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="_busy"
+                       OnClick="SaveAsync">@L["Save"]</MudButton>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.NetworkCheck" Disabled="_busy"
+                       OnClick="TestAsync">@L["WordPressTest"]</MudButton>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    private WordPressSettingsDto? _loaded;
+    private string? _url;
+    private string? _userName;
+    private string? _password;
+    private WordPressTestResult? _test;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Load(await Api.GetWordPressSettingsAsync());
+        }
+        catch (Exception e) when (e is ApiClientException or HttpRequestException)
+        {
+            ShowError(e);
+        }
+    }
+
+    private void Load(WordPressSettingsDto settings)
+    {
+        _loaded = settings;
+        _url = settings.Url;
+        _userName = settings.UserName;
+        _password = null;
+    }
+
+    /// <summary>An empty password field keeps the stored password.</summary>
+    private UpdateWordPressSettings Request() =>
+        new(_url ?? "", _userName ?? "", string.IsNullOrWhiteSpace(_password) ? null : _password);
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        try
+        {
+            Load(await Api.UpdateWordPressSettingsAsync(Request()));
+            Snackbar.Add(L["WordPressSaved"], Severity.Success);
+        }
+        catch (Exception e) when (e is ApiClientException or HttpRequestException)
+        {
+            ShowError(e);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task TestAsync()
+    {
+        _busy = true;
+        _test = null;
+        try
+        {
+            _test = await Api.TestWordPressSettingsAsync(Request());
+        }
+        catch (Exception e) when (e is ApiClientException or HttpRequestException)
+        {
+            ShowError(e);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void ShowError(Exception e) =>
+        Snackbar.Add(e switch
+        {
+            ApiClientException { Code: { } code, Detail: { } detail } => $"{L[$"Error_{code}"]} {detail}",
+            ApiClientException { Code: { } code } => L[$"Error_{code}"],
+            ApiClientException => L["Error_Unknown"],
+            _ => L["Error_ServerUnavailable"]
+        }, Severity.Error);
+}

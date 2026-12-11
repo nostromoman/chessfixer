@@ -27,6 +27,7 @@ public class ChangeCapture(IHttpContextAccessor http) : SaveChangesInterceptor
         (nameof(AppUser), nameof(AppUser.PasswordHash)),
         (nameof(AppUser), nameof(AppUser.SecurityStamp)),
         (nameof(AppSettings), nameof(AppSettings.ClaudeApiKey)),
+        (nameof(AppSettings), nameof(AppSettings.WordPressAppPassword)),
         (nameof(PlayerPhoto), nameof(PlayerPhoto.Data)),
         (nameof(GameScoresheet), nameof(GameScoresheet.Data)),
         (nameof(GamePhoto), nameof(GamePhoto.Data)),

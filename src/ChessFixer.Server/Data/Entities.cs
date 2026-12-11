@@ -125,6 +125,14 @@ public abstract class AiReport
     public int? WritingStyleId { get; set; }
     public string? WritingStyleName { get; set; }
     public string? WritingStyleDescription { get; set; }
+
+    // ----- The last blog post made of the report on the club's WordPress site (a draft, finished there) -----
+
+    public int? WordPressPostId { get; set; }
+
+    /// <summary>The page in WordPress where the draft is edited.</summary>
+    public string? WordPressEditUrl { get; set; }
+    public DateTime? WordPressSentAt { get; set; }
 }
 
 /// <summary>The report of a closed tournament, written by an AI.</summary>
@@ -442,6 +450,11 @@ public class AppSettings
     public double DefaultPointsForBye { get; set; } = 1;
     public double DefaultPointsForAbsence { get; set; }
     public bool DefaultIsRated { get; set; } = true;
+
+    // The club's WordPress site, to send a report there as a draft blog post (REST API with an application password).
+    public string WordPressUrl { get; set; } = "";
+    public string WordPressUserName { get; set; } = "";
+    public string WordPressAppPassword { get; set; } = "";
 }
 
 /// <summary>

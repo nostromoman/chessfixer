@@ -7,13 +7,19 @@ namespace ChessFixer.Client.Services;
 /// </summary>
 public static class AppVersion
 {
-    public const string Current = "0.9";
+    public const string Current = "0.10";
 
     public sealed record Release(string Version, DateOnly Date, IReadOnlyList<string> Changes);
 
     /// <summary>Newest first.</summary>
     public static readonly IReadOnlyList<Release> Changes =
     [
+        new("0.10", new DateOnly(2026, 12, 11),
+        [
+            "Het AI-verslag (van een ronde en van het toernooi) gebruikt de opmerkingen bij de partijen, ook die via de telefoon zijn toegevoegd.",
+            "Een verslag kan met één klik als concept-blogbericht naar de WordPress-website van de club, met de foto's van de partijen (de eerste als uitgelichte afbeelding, de rest tussen de alinea's en in een galerij). Er is geen plugin nodig.",
+            "Nieuw tabblad 'WordPress' onder Configuratie: het adres van de website, de gebruiker en een applicatiewachtwoord."
+        ]),
         new("0.9", new DateOnly(2026, 12, 11),
         [
             "Partijkaart: het knopje 'Analyse aanmaken' is een menu (…) geworden met 'Analyse aanmaken', 'Foto toevoegen' en 'Opmerking toevoegen'.",

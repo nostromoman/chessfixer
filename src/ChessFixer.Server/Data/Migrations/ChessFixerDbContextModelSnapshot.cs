@@ -193,6 +193,21 @@ namespace ChessFixer.Server.Data.Migrations
                     b.Property<int?>("ReportUpsetRatingDifference")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("WordPressAppPassword")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WordPressUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WordPressUserName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DefaultWritingStyleId");
@@ -750,6 +765,16 @@ namespace ChessFixer.Server.Data.Migrations
                     b.Property<string>("UserPrompt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("WordPressEditUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("WordPressPostId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("WordPressSentAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("WritingStyleDescription")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
@@ -942,6 +967,16 @@ namespace ChessFixer.Server.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("UserPrompt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WordPressEditUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("WordPressPostId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("WordPressSentAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("WritingStyleDescription")

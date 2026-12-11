@@ -78,7 +78,7 @@ public class TournamentReportWriter(
 
         return TournamentReportPrompt.Build(new TournamentReportData(
             tournament, rounds, standings, players, startedAt.FirstOrDefault(), startedAt.LastOrDefault(),
-            events, writingStyle), options);
+            events, writingStyle, await NotesAsync(tournamentId)), options);
     }
 
     private async Task<AiPrompt> BuildRoundPromptAsync(
@@ -93,7 +93,18 @@ public class TournamentReportWriter(
 
         return TournamentReportPrompt.BuildRound(new TournamentReportData(
             tournament, rounds, standings, players, startedAt.FirstOrDefault(), startedAt.LastOrDefault(),
-            events, writingStyle), number, options);
+            events, writingStyle, await NotesAsync(tournamentId)), number, options);
+    }
+
+    /// <summary>The notes about the games of the tournament (computer and phone), by game id, oldest first.</summary>
+    private async Task<Dictionary<int, IReadOnlyList<string>>> NotesAsync(int tournamentId)
+    {
+        var notes = await db.GameNotes
+            .Where(n => n.Game.Round.TournamentId == tournamentId)
+            .OrderBy(n => n.Id)
+            .Select(n => new { n.GameId, n.Text })
+            .ToListAsync();
+        return notes.GroupBy(n => n.GameId).ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(n => n.Text).ToList());
     }
 
     /// <summary>

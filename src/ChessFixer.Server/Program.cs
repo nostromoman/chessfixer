@@ -102,6 +102,10 @@ builder.Services.AddHttpClient(OllamaTextGenerator.HttpClientName, client => cli
 builder.Services.AddSingleton<ReportQueue>();
 builder.Services.AddScoped<TournamentReportWriter>();
 builder.Services.AddScoped<WritingStyleService>();
+builder.Services.AddScoped<WordPressService>();
+builder.Services.AddScoped<IWordPressClient, WordPressClient>();
+// Uploading the photos of a whole tournament can take a while on a slow site.
+builder.Services.AddHttpClient(WordPressClient.HttpClientName, client => client.Timeout = TimeSpan.FromMinutes(2));
 builder.Services.AddScoped<ClubService>();
 builder.Services.AddScoped<ChessFixer.Server.Services.Development.DevelopmentService>();
 builder.Services.AddScoped<RatingLogService>();

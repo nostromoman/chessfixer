@@ -41,9 +41,12 @@ public record TournamentDto(
 /// <param name="Events">The noteworthy events given for the last requested report (pre-fills the wizard next time).</param>
 /// <param name="WritingStyleId">The writing style chosen for the last requested report.</param>
 /// <param name="WritingStyleName">Name of that writing style, as it was when the report was requested.</param>
+/// <param name="WordPressEditUrl">Where the last blog post made of the report is edited in WordPress; null when none.</param>
+/// <param name="WordPressSentAt">When that blog post was made (UTC).</param>
 public record TournamentReportDto(
     ReportStatus Status, string? Text, DateTime? GeneratedAt, string? Error, string? Model, bool HasPrompt,
-    IReadOnlyList<string>? Events = null, int? WritingStyleId = null, string? WritingStyleName = null);
+    IReadOnlyList<string>? Events = null, int? WritingStyleId = null, string? WritingStyleName = null,
+    string? WordPressEditUrl = null, DateTime? WordPressSentAt = null);
 
 /// <summary>Asks the AI for a report of a closed tournament.</summary>
 /// <param name="Events">Noteworthy events that are not in the results (e.g. "Teun knocked over his tea in round 4").

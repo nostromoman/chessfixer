@@ -302,6 +302,21 @@ public class TournamentApi(HttpClient http, ServerAuthenticationStateProvider au
     public Task<TournamentDefaultsDto> UpdateTournamentDefaultsAsync(TournamentDefaultsDto request) =>
         SendAsync<TournamentDefaultsDto>(HttpMethod.Put, "api/settings/tournament-defaults", request);
 
+    public Task<WordPressSettingsDto> GetWordPressSettingsAsync() =>
+        SendAsync<WordPressSettingsDto>(HttpMethod.Get, "api/settings/wordpress");
+
+    public Task<WordPressSettingsDto> UpdateWordPressSettingsAsync(UpdateWordPressSettings request) =>
+        SendAsync<WordPressSettingsDto>(HttpMethod.Put, "api/settings/wordpress", request);
+
+    public Task<WordPressTestResult> TestWordPressSettingsAsync(UpdateWordPressSettings request) =>
+        SendAsync<WordPressTestResult>(HttpMethod.Post, "api/settings/wordpress/test", request);
+
+    /// <summary>Sends the report (of the tournament, or of a round) to WordPress as a draft blog post with the photos.</summary>
+    public Task<WordPressPostDto> SendReportToWordPressAsync(int tournamentId, int? roundNumber) =>
+        SendAsync<WordPressPostDto>(HttpMethod.Post, roundNumber is { } n
+            ? $"api/tournaments/{tournamentId}/rounds/{n}/report/wordpress"
+            : $"api/tournaments/{tournamentId}/report/wordpress");
+
     public Task<AiSettingsDto> GetAiSettingsAsync() =>
         SendAsync<AiSettingsDto>(HttpMethod.Get, "api/settings/ai");
 

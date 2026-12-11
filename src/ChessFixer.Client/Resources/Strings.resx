@@ -1014,4 +1014,24 @@
   <data name="PhoneGameMethodPhotoHelp" xml:space="preserve"><value>Maak een foto van het notatieformulier. Claude leest de zetten; daarna controleer je ze op het bord.</value></data>
   <data name="PhoneGamePhotosSummary" xml:space="preserve"><value>{0} foto’s bij deze partij</value></data>
   <data name="PhoneGameNotesSummary" xml:space="preserve"><value>{0} opmerkingen bij deze partij</value></data>
+  <data name="WordPress" xml:space="preserve"><value>WordPress</value></data>
+  <data name="WordPressIntro" xml:space="preserve"><value>Een verslag kan met één klik als concept-blogbericht naar de website van de club: de tekst in alinea’s, met de foto’s van de partijen (de eerste als uitgelichte afbeelding). Je maakt het bericht af en publiceert het in WordPress. Er is geen plugin nodig: ChessFixer gebruikt de REST API die in WordPress zit, met een applicatiewachtwoord.</value></data>
+  <data name="WordPressUrl" xml:space="preserve"><value>Adres van de website</value></data>
+  <data name="WordPressUrlHelp" xml:space="preserve"><value>Bijvoorbeeld https://www.mijnschaakclub.nl</value></data>
+  <data name="WordPressUserName" xml:space="preserve"><value>Gebruikersnaam in WordPress</value></data>
+  <data name="WordPressUserNameHelp" xml:space="preserve"><value>Een gebruiker die berichten mag schrijven (rol Auteur, Redacteur of Beheerder).</value></data>
+  <data name="WordPressPassword" xml:space="preserve"><value>Applicatiewachtwoord</value></data>
+  <data name="WordPressPasswordHelp" xml:space="preserve"><value>Maak het aan in WordPress: Gebruikers → Profiel → Applicatiewachtwoorden (niet je gewone wachtwoord). Werkt alleen als de website HTTPS gebruikt.</value></data>
+  <data name="WordPressPasswordKeepHelp" xml:space="preserve"><value>Er is een applicatiewachtwoord opgeslagen. Laat leeg om het te houden.</value></data>
+  <data name="WordPressTest" xml:space="preserve"><value>Verbinding testen</value></data>
+  <data name="WordPressTestOk" xml:space="preserve"><value>Verbinding gelukt: ingelogd als {0}.</value></data>
+  <data name="WordPressSaved" xml:space="preserve"><value>De WordPress-instellingen zijn opgeslagen.</value></data>
+  <data name="WordPressSend" xml:space="preserve"><value>Naar WordPress (concept)</value></data>
+  <data name="WordPressSending" xml:space="preserve"><value>Het verslag en de foto’s worden naar WordPress gestuurd…</value></data>
+  <data name="WordPressSent" xml:space="preserve"><value>Het concept staat in WordPress ({0} foto’s).</value></data>
+  <data name="WordPressOpen" xml:space="preserve"><value>Concept openen in WordPress</value></data>
+  <data name="WordPressSentAt" xml:space="preserve"><value>Als concept naar WordPress gestuurd op {0}.</value></data>
+  <data name="WordPressResendConfirm" xml:space="preserve"><value>Dit verslag is al eerder naar WordPress gestuurd. Er wordt een nieuw concept gemaakt (met de foto’s opnieuw); het vorige concept blijft staan. Doorgaan?</value></data>
+  <data name="Error_WordPressNotConfigured" xml:space="preserve"><value>WordPress is nog niet ingesteld: vul het adres, de gebruiker en het applicatiewachtwoord in bij Configuratie → WordPress.</value></data>
+  <data name="Error_WordPressFailed" xml:space="preserve"><value>Naar WordPress sturen is mislukt.</value></data>
 </root>

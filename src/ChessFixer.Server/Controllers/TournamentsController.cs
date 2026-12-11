@@ -1,5 +1,6 @@
 using ChessFixer.Server.Services;
 using ChessFixer.Server.Services.Analysis;
+using ChessFixer.Server.Services.Reports;
 using ChessFixer.Shared.Dtos;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -8,7 +9,7 @@ namespace ChessFixer.Server.Controllers;
 
 [ApiController]
 [Route("api/tournaments")]
-public class TournamentsController(TournamentService service) : ControllerBase
+public class TournamentsController(TournamentService service, WordPressService wordPress) : ControllerBase
 {
     [HttpGet]
     public Task<List<TournamentSummaryDto>> GetAll() => service.GetAllAsync();
@@ -53,6 +54,15 @@ public class TournamentsController(TournamentService service) : ControllerBase
     [HttpPost("{id:int}/report")]
     public Task<TournamentDto> GenerateReport(int id, GenerateReportRequest? request) =>
         service.GenerateReportAsync(id, request ?? new GenerateReportRequest());
+
+    /// <summary>Sends the report to the club's WordPress site as a draft blog post, with the photos of the games.</summary>
+    [HttpPost("{id:int}/report/wordpress")]
+    public Task<WordPressPostDto> SendReportToWordPress(int id) => wordPress.SendReportAsync(id, null, HttpContext.RequestAborted);
+
+    /// <summary>Sends the report of a round to WordPress as a draft blog post, with the photos of its games.</summary>
+    [HttpPost("{id:int}/rounds/{number:int}/report/wordpress")]
+    public Task<WordPressPostDto> SendRoundReportToWordPress(int id, int number) =>
+        wordPress.SendReportAsync(id, number, HttpContext.RequestAborted);
 
     /// <summary>The prompt that was sent to the AI for the current report.</summary>
     [HttpGet("{id:int}/report/prompt")]

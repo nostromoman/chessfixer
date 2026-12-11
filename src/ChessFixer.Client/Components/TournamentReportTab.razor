@@ -2,6 +2,7 @@
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
+@inject TournamentApi Api
 
 @* The report of a closed tournament, or (with RoundNumber) of one finished round. The leader asks for it with the
    report wizard (noteworthy events and a writing style); the AI writes it in the background and the page reloads
@@ -54,6 +55,21 @@
                     : L["ReportGeneratedAt", generatedAt.ToLocalTime().ToString("f")])
             </MudText>
         }
+        @if (Report.WordPressSentAt is { } sentAt)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                @L["WordPressSentAt", sentAt.ToLocalTime().ToString("f")]
+                @if (Report.WordPressEditUrl is { } editUrl)
+                {
+                    <MudLink Href="@editUrl" Target="_blank" Typo="Typo.caption" Class="ml-1">@L["WordPressOpen"]</MudLink>
+                }
+            </MudText>
+        }
+        @if (_sending)
+        {
+            <MudText Typo="Typo.body2" Class="mt-3 mb-1">@L["WordPressSending"]</MudText>
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
     }
 
     @if (Report.Status != ReportStatus.Generating)
@@ -73,6 +89,8 @@
                 <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="CopyAsync">
                     @L["ReportCopy"]
                 </MudButton>
+                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Web" Disabled="@(Disabled || _sending)"
+                           OnClick="SendToWordPressAsync">@L["WordPressSend"]</MudButton>
             }
             @if (Report.HasPrompt)
             {
@@ -119,6 +137,43 @@
             .Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();
         return (hasTitle ? first : null, paragraphs);
+    }
+
+    private bool _sending;
+
+    /// <summary>A draft blog post in WordPress with the text and the photos of the games; opened in a new tab.</summary>
+    private async Task SendToWordPressAsync()
+    {
+        if (Report.WordPressSentAt is not null
+            && await Dialogs.ShowMessageBoxAsync(L["WordPressSend"], L["WordPressResendConfirm"],
+                yesText: L["WordPressSend"], cancelText: L["Cancel"]) != true)
+            return;
+        _sending = true;
+        try
+        {
+            var post = await Api.SendReportToWordPressAsync(TournamentId, RoundNumber);
+            Snackbar.Add(L["WordPressSent", post.Photos], Severity.Success);
+            try
+            {
+                await JS.InvokeVoidAsync("open", post.EditUrl, "_blank");
+            }
+            catch (JSException)
+            {
+                // A blocked pop-up: the link is shown under the report.
+            }
+        }
+        catch (ApiClientException e)
+        {
+            Snackbar.Add(e.Code is { } code ? $"{L[$"Error_{code}"]} {e.Detail}".Trim() : L["Error_Unknown"].Value, Severity.Error);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add(L["Error_ServerUnavailable"], Severity.Error);
+        }
+        finally
+        {
+            _sending = false;
+        }
     }
 
     private Task ShowPromptAsync() =>

@@ -9,12 +9,27 @@ namespace ChessFixer.Server.Controllers;
 /// <summary>Application settings.</summary>
 [ApiController]
 [Route("api/settings")]
-public class SettingsController(AiSettingsService ai, WritingStyleService writingStyles, TournamentDefaultsService tournamentDefaults)
+public class SettingsController(
+    AiSettingsService ai,
+    WritingStyleService writingStyles,
+    TournamentDefaultsService tournamentDefaults,
+    WordPressService wordPress)
     : ControllerBase
 {
     /// <summary>The values a new tournament starts with.</summary>
     [HttpGet("tournament-defaults")]
     public Task<TournamentDefaultsDto> GetTournamentDefaults() => tournamentDefaults.GetAsync();
+
+    /// <summary>The club's WordPress site (reports are sent there as draft blog posts).</summary>
+    [HttpGet("wordpress")]
+    public Task<WordPressSettingsDto> GetWordPress() => wordPress.GetSettingsAsync();
+
+    [HttpPut("wordpress")]
+    public Task<WordPressSettingsDto> UpdateWordPress(UpdateWordPressSettings request) => wordPress.UpdateSettingsAsync(request);
+
+    /// <summary>Logs in to WordPress with the given settings, without saving them.</summary>
+    [HttpPost("wordpress/test")]
+    public Task<WordPressTestResult> TestWordPress(UpdateWordPressSettings request) => wordPress.TestAsync(request);
 
     [HttpPut("tournament-defaults")]
     public Task<TournamentDefaultsDto> UpdateTournamentDefaults(TournamentDefaultsDto request) => tournamentDefaults.UpdateAsync(request);

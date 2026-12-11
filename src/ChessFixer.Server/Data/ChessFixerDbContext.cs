@@ -122,6 +122,7 @@ public class ChessFixerDbContext(DbContextOptions<ChessFixerDbContext> options) 
             report.Property(r => r.Model).HasMaxLength(300);
             report.Property(r => r.WritingStyleName).HasMaxLength(WritingStyleRules.MaxNameLength);
             report.Property(r => r.WritingStyleDescription).HasMaxLength(WritingStyleRules.MaxDescriptionLength);
+            report.Property(r => r.WordPressEditUrl).HasMaxLength(1000);
         });
 
         modelBuilder.Entity<RoundReport>(report =>
@@ -132,6 +133,7 @@ public class ChessFixerDbContext(DbContextOptions<ChessFixerDbContext> options) 
             report.Property(r => r.Model).HasMaxLength(300);
             report.Property(r => r.WritingStyleName).HasMaxLength(WritingStyleRules.MaxNameLength);
             report.Property(r => r.WritingStyleDescription).HasMaxLength(WritingStyleRules.MaxDescriptionLength);
+            report.Property(r => r.WordPressEditUrl).HasMaxLength(1000);
         });
 
         modelBuilder.Entity<WritingStyle>(style =>
@@ -237,6 +239,9 @@ public class ChessFixerDbContext(DbContextOptions<ChessFixerDbContext> options) 
             settings.Property(s => s.ClaudeApiKey).HasMaxLength(500);
             settings.Property(s => s.ClaudeModel).HasMaxLength(200);
             settings.Property(s => s.ReportSystemPrompt).HasMaxLength(TournamentReportPrompt.MaxSystemPromptLength);
+            settings.Property(s => s.WordPressUrl).HasMaxLength(500);
+            settings.Property(s => s.WordPressUserName).HasMaxLength(200);
+            settings.Property(s => s.WordPressAppPassword).HasMaxLength(200);
             settings.HasOne<WritingStyle>().WithMany().HasForeignKey(s => s.DefaultWritingStyleId).OnDelete(DeleteBehavior.SetNull);
             settings.ToTable(t => t.HasCheckConstraint("CK_AppSettings_Singleton", $"\"Id\" = {Data.AppSettings.SingletonId}"));
         });

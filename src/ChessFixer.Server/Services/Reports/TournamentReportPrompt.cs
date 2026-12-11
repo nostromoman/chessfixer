@@ -11,6 +11,7 @@ namespace ChessFixer.Server.Services.Reports;
 /// <param name="FirstRoundStartedAt">UTC; null when no round has been played.</param>
 /// <param name="Events">Noteworthy events from the report wizard that are not in the results.</param>
 /// <param name="WritingStyle">Instructions for the writing style; null for the default style.</param>
+/// <param name="GameNotes">The notes about the games (added on the computer or with a phone), by game id, oldest first.</param>
 public record TournamentReportData(
     TournamentDto Tournament,
     IReadOnlyList<RoundDto> Rounds,
@@ -19,7 +20,8 @@ public record TournamentReportData(
     DateTime? FirstRoundStartedAt,
     DateTime? LastRoundStartedAt,
     IReadOnlyList<string>? Events = null,
-    string? WritingStyle = null);
+    string? WritingStyle = null,
+    IReadOnlyDictionary<int, IReadOnlyList<string>>? GameNotes = null);
 
 /// <summary>The configurable parts of the report prompt (Settings, AI-verslag).</summary>
 /// <param name="SystemPrompt">The instructions for the AI; the writing style (if any) is added below it.</param>
@@ -51,6 +53,8 @@ public static class TournamentReportPrompt
         - Gebruik de locatie en de omschrijving van het toernooi als die gegeven zijn.
         - Zijn er bijzondere gebeurtenissen gegeven, verwerk die dan op een natuurlijke plek in het verslag. Ze maken het
           verslag persoonlijker, maar blijf bij wat er staat en dik ze niet aan.
+        - Staan er opmerkingen bij partijen (genoteerd tijdens of na de partij), gebruik die bij het bespreken van die
+          partij. Ook hier: blijf bij wat er staat.
         - Schrijf platte tekst zonder Markdown, opsommingstekens of tabellen.
         - Begin met een pakkende titel op de eerste regel. Schrijf daarna de alinea's, gescheiden door een lege regel.
         """;
@@ -66,6 +70,8 @@ public static class TournamentReportPrompt
           van een veel hoger gerateerde tegenstander).
         - Vertel hoe de stand er na deze ronde voor staat: wie er bovenaan staan en wat er veranderde.
         - Noem afwezigen hooguit kort; maak er geen punt van.
+        - Staan er opmerkingen bij partijen (genoteerd tijdens of na de partij), gebruik die bij het bespreken van die
+          partij. Blijf bij wat er staat.
         - Is het niet de laatste ronde, schrijf dan niet alsof het toernooi afgelopen is.
         - Zijn er bijzondere gebeurtenissen gegeven, verwerk die dan op een natuurlijke plek in het verslag. Ze maken het
           verslag persoonlijker, maar blijf bij wat er staat en dik ze niet aan.
@@ -148,6 +154,7 @@ public static class TournamentReportPrompt
 
                 text.AppendLine($"- {NameWithRating(game.White, data)} (wit) tegen {NameWithRating(game.Black, data)} (zwart): {Result(game.Result)}"
                     + (game.IsCatchUp ? " (inhaalpartij, buiten de clubavond gespeeld)" : ""));
+                AppendNotes(text, game, data);
                 if (Upset(game, round.Number, data, options.UpsetRatingDifference) is { } upset) upsets.Add(upset);
             }
         }
@@ -215,6 +222,7 @@ public static class TournamentReportPrompt
             var meeting = game.TimesMetBefore > 0 ? $" (hun {game.TimesMetBefore + 1}e ontmoeting in dit toernooi)" : "";
             text.AppendLine($"- {NameWithRating(game.White, data)} (wit) tegen {NameWithRating(game.Black, data)} (zwart): {Result(game.Result)}{meeting}"
                 + (game.IsCatchUp ? " (inhaalpartij, buiten de clubavond gespeeld)" : ""));
+            AppendNotes(text, game, data);
             if (Upset(game, roundNumber, data, options.UpsetRatingDifference) is { } upset) upsets.Add(upset);
         }
 
@@ -235,6 +243,13 @@ public static class TournamentReportPrompt
         }
 
         return new AiPrompt(SystemPrompt(data.WritingStyle, options), text.ToString());
+    }
+
+    /// <summary>The notes about a game, indented under its line.</summary>
+    private static void AppendNotes(StringBuilder text, GameDto game, TournamentReportData data)
+    {
+        if (data.GameNotes?.GetValueOrDefault(game.Id) is not { Count: > 0 } notes) return;
+        foreach (var note in notes) text.AppendLine($"  Opmerking bij deze partij: {note.ReplaceLineEndings(" ")}");
     }
 
     private static string DescribePlayer(StandingDto standing, TournamentReportData data)

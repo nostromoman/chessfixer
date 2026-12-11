@@ -98,7 +98,7 @@ public class TournamentService(
             {
                 r.RoundId,
                 Dto = new TournamentReportDto(r.Status, r.Text, r.GeneratedAt, r.Error, r.Model, r.UserPrompt != null,
-                    r.Events, r.WritingStyleId, r.WritingStyleName)
+                    r.Events, r.WritingStyleId, r.WritingStyleName, r.WordPressEditUrl, r.WordPressSentAt)
             })
             .ToDictionaryAsync(r => r.RoundId, r => r.Dto);
         var noReport = new TournamentReportDto(ReportStatus.None, null, null, null, null, false);
@@ -1152,7 +1152,7 @@ public class TournamentService(
         t.Report is { } report
             ? new TournamentReportDto(report.Status, report.Text, report.GeneratedAt, report.Error,
                 report.Model, report.UserPrompt is not null,
-                report.Events, report.WritingStyleId, report.WritingStyleName)
+                report.Events, report.WritingStyleId, report.WritingStyleName, report.WordPressEditUrl, report.WordPressSentAt)
             : new TournamentReportDto(ReportStatus.None, null, null, null, null, false),
         OpenGameCount(t));
 }
